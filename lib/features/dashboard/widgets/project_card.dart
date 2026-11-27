@@ -11,6 +11,9 @@ import 'package:opencode/shared/widgets/soft_icon_tile.dart';
 enum ProjectCardAction { rename, changeModel, reload, remove }
 
 /// A single project row on the dashboard.
+///
+/// Arranged as three aligned bands — identity, workspace stats, actions — so
+/// every card has the same height and the columns line up from card to card.
 class ProjectCard extends StatelessWidget {
   const ProjectCard({
     super.key,
@@ -30,104 +33,169 @@ class ProjectCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppCard(
         onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md + 2,
+          AppSpacing.lg,
+          AppSpacing.md + 2,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Row(
+            _header(),
+            const SizedBox(height: AppSpacing.md),
+            const Divider(height: 1, thickness: 1, color: AppColors.border),
+            const SizedBox(height: AppSpacing.md),
+            _statsBand(),
+            const SizedBox(height: AppSpacing.md),
+            _actionBand(),
+          ],
+        ),
+      );
+
+  Widget _header() => Row(
+        children: <Widget>[
+          const SoftIconTile(
+            size: 44,
+            icon: Icons.folder_rounded,
+            background: AppColors.accentSoft,
+            foreground: AppColors.accent,
+            borderColor: AppColors.beige,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SoftIconTile(
-                  size: 46,
-                  icon: Icons.folder_rounded,
-                  background: AppColors.accentSoft,
-                  foreground: AppColors.accent,
-                  borderColor: AppColors.beige,
+                Text(
+                  project.name,
+                  style: AppText.cardTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        project.name,
-                        style: AppText.cardTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        '${project.fileSummary} · ${project.sizeLabel}',
-                        style: AppText.bodySecondary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        project.isEmpty
-                            ? 'Empty workspace'
-                            : 'Updated ${project.updatedLabel}',
-                        style: AppText.caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  project.isEmpty
+                      ? 'Empty workspace'
+                      : 'Updated ${project.updatedLabel}',
+                  style: AppText.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                _ProjectCardMenu(onSelected: onAction),
               ],
             ),
-            const SizedBox(height: AppSpacing.lg),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: <Widget>[
-                AppPill(
-                  label: project.model.label,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _ProjectCardMenu(onSelected: onAction),
+        ],
+      );
+
+  Widget _statsBand() => Row(
+        children: <Widget>[
+          Expanded(
+            child: _Stat(value: '${project.fileCount}', label: 'Files'),
+          ),
+          const _StatDivider(),
+          Expanded(child: _Stat(value: project.sizeLabel, label: 'Size')),
+          const _StatDivider(),
+          Expanded(
+            child: _Stat(
+              value: '${project.branchCount}',
+              label: project.branchCount == 1 ? 'Branch' : 'Branches',
+            ),
+          ),
+        ],
+      );
+
+  Widget _actionBand() => Row(
+        children: <Widget>[
+          Flexible(
+            flex: 5,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Tooltip(
+                message: project.model.label,
+                child: AppPill(
+                  label: project.model.shortLabel,
                   icon: Icons.auto_awesome_rounded,
                   background: AppColors.accentSoft,
                   foreground: AppColors.accentDark,
                   iconColor: AppColors.accent,
-                  maxLabelWidth: 170,
+                  maxLabelWidth: 96,
                 ),
-                AppPill(
-                  label: project.branchSummary,
-                  icon: Icons.account_tree_rounded,
-                  background: AppColors.surfaceMuted,
-                  foreground: AppColors.textSecondary,
-                  borderColor: AppColors.border,
-                ),
-                AppPill(
-                  label: project.fileSummary,
-                  icon: Icons.description_outlined,
-                  background: AppColors.accentAltSoft,
-                  foreground: AppColors.accentAlt,
-                  iconColor: AppColors.accentAlt,
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: AppButton(
-                    label: 'Chat',
-                    icon: Icons.forum_rounded,
-                    onPressed: onOpenChat,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: AppButton(
-                    label: 'IDE',
-                    icon: Icons.code_rounded,
-                    variant: AppButtonVariant.secondary,
-                    onPressed: onOpenIde,
-                  ),
-                ),
-              ],
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            flex: 4,
+            child: AppButton(
+              label: 'Chat',
+              size: AppButtonSize.small,
+              onPressed: onOpenChat,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            flex: 4,
+            child: AppButton(
+              label: 'IDE',
+              size: AppButtonSize.small,
+              variant: AppButtonVariant.secondary,
+              onPressed: onOpenIde,
+            ),
+          ),
+        ],
+      );
+}
+
+/// One column of the workspace stats band.
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppText.body.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppText.sectionLabel.copyWith(
+              fontSize: 9.5,
+              letterSpacing: 0.8,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ],
+      );
+}
+
+class _StatDivider extends StatelessWidget {
+  const _StatDivider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 1,
+        height: 26,
+        color: AppColors.border,
       );
 }
 
@@ -144,7 +212,8 @@ class _ProjectCardMenu extends StatelessWidget {
         elevation: 4,
         position: PopupMenuPosition.under,
         shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-        itemBuilder: (BuildContext context) => <PopupMenuEntry<ProjectCardAction>>[
+        itemBuilder: (BuildContext context) =>
+            <PopupMenuEntry<ProjectCardAction>>[
           _item(
             action: ProjectCardAction.rename,
             icon: Icons.edit_outlined,
@@ -174,6 +243,7 @@ class _ProjectCardMenu extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surfaceMuted,
             borderRadius: AppRadii.smAll,
+            border: Border.all(color: AppColors.border),
           ),
           child: const Icon(
             Icons.more_horiz_rounded,

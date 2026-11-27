@@ -4,6 +4,7 @@ import 'package:opencode/core/theme/app_theme.dart';
 import 'package:opencode/features/settings/ai_model_picker.dart';
 import 'package:opencode/shared/widgets/app_card.dart';
 import 'package:opencode/shared/widgets/app_pill.dart';
+import 'package:opencode/shared/widgets/screen_header.dart';
 import 'package:opencode/shared/widgets/soft_icon_tile.dart';
 import 'package:opencode/state/project_provider.dart';
 import 'package:opencode/state/settings_provider.dart';
@@ -23,22 +24,23 @@ class SettingsScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            _SettingsHeader(title: 'Settings'),
+            ScreenHeader(
+              title: 'Settings',
+              subtitle: 'App preferences and workspace layout',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
-                  AppSpacing.xs,
+                  AppSpacing.sm,
                   AppSpacing.lg,
                   AppSpacing.xxxl,
                 ),
                 children: <Widget>[
                   const _SectionLabel('DEFAULT AI MODEL'),
                   AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.xs,
-                    ),
+                    padding: EdgeInsets.zero,
                     child: _Row(
                       icon: Icons.auto_awesome_rounded,
                       iconBackground: AppColors.accentSoft,
@@ -65,7 +67,6 @@ class SettingsScreen extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
                   const _SectionLabel('WORKSPACES'),
                   AppCard(
                     padding: EdgeInsets.zero,
@@ -105,13 +106,9 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
                   const _SectionLabel('ACCESSIBILITY'),
                   AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.xs,
-                    ),
+                    padding: EdgeInsets.zero,
                     child: _Row(
                       icon: Icons.animation_rounded,
                       iconBackground: AppColors.surfaceMuted,
@@ -126,7 +123,6 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
                   const _SectionLabel('ABOUT'),
                   AppCard(
                     padding: EdgeInsets.zero,
@@ -170,52 +166,8 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class _SettingsHeader extends StatelessWidget {
-  const _SettingsHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.lg,
-          AppSpacing.sm,
-        ),
-        child: Row(
-          children: <Widget>[
-            Material(
-              color: Colors.transparent,
-              borderRadius: AppRadii.mdAll,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => Navigator.of(context).maybePop(),
-                child: const SizedBox(
-                  width: 42,
-                  height: 42,
-                  child: Icon(
-                    Icons.arrow_back_rounded,
-                    size: 20,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                title,
-                style: AppText.appTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      );
-}
-
+/// Uppercase group label. Its top padding is the only spacing between groups,
+/// which keeps the whole list on one predictable rhythm.
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.label);
 
@@ -225,19 +177,20 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(
           left: AppSpacing.xs,
+          top: AppSpacing.xl,
           bottom: AppSpacing.sm,
-          top: AppSpacing.xs,
         ),
         child: Text(label, style: AppText.sectionLabel),
       );
 }
 
+/// Divider aligned with the row text column (12 gutter + 40 icon + 12 gap).
 class _RowDivider extends StatelessWidget {
   const _RowDivider();
 
   @override
   Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.only(left: 68),
+        padding: EdgeInsets.only(left: _Row.gutter + _Row.iconSize + AppSpacing.md),
         child: Divider(height: 1, thickness: 1, color: AppColors.border),
       );
 }
@@ -254,6 +207,10 @@ class _Row extends StatelessWidget {
     this.onTap,
   });
 
+  /// Row metrics shared with the divider so everything lines up.
+  static const double gutter = AppSpacing.md;
+  static const double iconSize = 40;
+
   final IconData icon;
   final Color iconBackground;
   final Color iconColor;
@@ -267,14 +224,13 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget body = Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
+        horizontal: gutter,
         vertical: AppSpacing.md,
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SoftIconTile(
-            size: 40,
+            size: iconSize,
             radius: 12,
             icon: icon,
             background: iconBackground,
@@ -283,11 +239,14 @@ class _Row extends StatelessWidget {
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
                   title,
                   style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 if (subtitleWidget != null)

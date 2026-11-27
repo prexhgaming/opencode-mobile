@@ -4,8 +4,8 @@ import 'package:opencode/core/theme/app_theme.dart';
 
 /// Compact header used by the project-scoped screens (chat, IDE, settings).
 ///
-/// Shows an optional back affordance, a title with an optional subtitle line
-/// and an optional trailing widget (pill, small button…).
+/// Shares the dashboard toolbar's metrics — 58px tall, 16px gutters, hairline
+/// bottom border — so navigating into a project never shifts the layout.
 class ScreenHeader extends StatelessWidget {
   const ScreenHeader({
     super.key,
@@ -25,6 +25,9 @@ class ScreenHeader extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onBack;
 
+  /// Control size shared with [DashboardToolbar].
+  static const double controlSize = 38;
+
   @override
   Widget build(BuildContext context) {
     final Widget? subtitleLine = subtitleWidget ??
@@ -37,63 +40,79 @@ class ScreenHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ));
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.lg,
-        AppSpacing.sm,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
-      child: Row(
-        children: <Widget>[
-          if (onBack != null) ...<Widget>[
-            Material(
-              color: Colors.transparent,
-              borderRadius: AppRadii.smAll,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onBack,
-                child: const SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Icon(
-                    Icons.arrow_back_rounded,
-                    size: 20,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          Expanded(
-            child: subtitleLine == null
-                ? Text(
+      child: SizedBox(
+        height: 58,
+        child: Row(
+          children: <Widget>[
+            if (onBack != null) ...<Widget>[
+              _BackButton(onTap: onBack!),
+              const SizedBox(width: AppSpacing.md),
+            ],
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
                     title,
                     style: AppText.appTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        style: AppText.appTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      subtitleLine,
-                    ],
                   ),
-          ),
-          if (trailing != null) ...<Widget>[
-            const SizedBox(width: AppSpacing.sm),
-            trailing!,
+                  if (subtitleLine != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xxs),
+                    subtitleLine,
+                  ],
+                ],
+              ),
+            ),
+            if (trailing != null) ...<Widget>[
+              const SizedBox(width: AppSpacing.sm),
+              trailing!,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
+}
+
+class _BackButton extends StatelessWidget {
+  const _BackButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Back',
+        child: Material(
+          color: AppColors.surface,
+          borderRadius: AppRadii.smAll,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppRadii.smAll,
+            child: Container(
+              width: ScreenHeader.controlSize,
+              height: ScreenHeader.controlSize,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: AppRadii.smAll,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Icon(
+                Icons.arrow_back_rounded,
+                size: 19,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      );
 }

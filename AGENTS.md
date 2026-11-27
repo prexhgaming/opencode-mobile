@@ -3,6 +3,7 @@
 ## Environment
 - There is **no Flutter SDK, Dart SDK or Android SDK** in this dev sandbox (low-memory device). Never run `flutter`, `dart`, `gradle` or `apk add` here — no local builds, no dependency installs beyond editing files.
 - All compilation, tests and APK/AAB packaging happen in **GitHub Actions**. Push to `main` to trigger the build.
+- Because there is no compiler here, run `python3 tool/check_dart_balance.py` before pushing: it flags unbalanced braces/brackets/quotes in `lib/` and `test/` (it understands Dart raw strings such as `r'\'`).
 
 ## Build & release
 - `.github/workflows/android.yml`: JDK 17 + Flutter 3.29.3 (pinned) → `flutter build apk --release --split-per-abi` + `appbundle`; pushing a `v*` tag also publishes a GitHub Release with the `gh` CLI.

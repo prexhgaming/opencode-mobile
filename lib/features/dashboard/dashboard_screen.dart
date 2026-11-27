@@ -53,35 +53,33 @@ class DashboardScreen extends StatelessWidget {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.lg,
-                        AppSpacing.xs,
-                        AppSpacing.lg,
                         AppSpacing.md,
-                      ),
-                      sliver: SliverToBoxAdapter(
-                        child: ProjectSectionHeader(
-                          totalCount: projects.totalCount,
-                          onNewProject: () => _createProject(context),
-                        ),
-                      ),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        0,
                         AppSpacing.lg,
                         AppSpacing.lg,
                       ),
                       sliver: SliverToBoxAdapter(
-                        child: ProjectFilterTabs(
-                          selected:
-                              projects.filter == ProjectFilter.empty ? 1 : 0,
-                          allCount: projects.countFor(ProjectFilter.all),
-                          emptyCount: projects.countFor(ProjectFilter.empty),
-                          onChanged: (int index) => projects.setFilter(
-                            index == 1
-                                ? ProjectFilter.empty
-                                : ProjectFilter.all,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            ProjectSectionHeader(
+                              totalCount: projects.totalCount,
+                              onNewProject: () => _createProject(context),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            ProjectFilterTabs(
+                              selected: projects.filter == ProjectFilter.empty
+                                  ? 1
+                                  : 0,
+                              allCount: projects.countFor(ProjectFilter.all),
+                              emptyCount:
+                                  projects.countFor(ProjectFilter.empty),
+                              onChanged: (int index) => projects.setFilter(
+                                index == 1
+                                    ? ProjectFilter.empty
+                                    : ProjectFilter.all,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

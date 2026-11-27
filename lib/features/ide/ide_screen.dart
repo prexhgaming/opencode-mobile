@@ -259,8 +259,8 @@ class _IdeScreenState extends State<IdeScreen> {
           children: <Widget>[
             ScreenHeader(
               title: project.name,
-              subtitle: '${project.fileSummary} · ${project.sizeLabel} · '
-                  '${project.branchSummary} · sandbox ${project.id}',
+              subtitle: 'Isolated workspace · ${project.fileSummary} · '
+                  '${project.sizeLabel} · ${project.branchSummary}',
               onBack: () {
                 if (openPath == null) {
                   Navigator.of(context).maybePop();
@@ -278,7 +278,7 @@ class _IdeScreenState extends State<IdeScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
-                0,
+                AppSpacing.md,
                 AppSpacing.lg,
                 AppSpacing.md,
               ),
@@ -367,6 +367,7 @@ class _IdeScreenState extends State<IdeScreen> {
           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
           child: AppCard(
             padding: EdgeInsets.zero,
+            shadows: const <BoxShadow>[],
             onTap: () => _openFile(file.relativePath),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -381,6 +382,9 @@ class _IdeScreenState extends State<IdeScreen> {
                     icon: _iconFor(file.extension),
                     size: 38,
                     radius: 12,
+                    background: AppColors.surfaceMuted,
+                    foreground: AppColors.textSecondary,
+                    borderColor: AppColors.border,
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
@@ -409,9 +413,15 @@ class _IdeScreenState extends State<IdeScreen> {
                   IconButton(
                     tooltip: 'Delete file',
                     onPressed: () => _deleteFile(file.relativePath),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 34,
+                      height: 34,
+                    ),
                     icon: const Icon(
                       Icons.delete_outline_rounded,
-                      size: 20,
+                      size: 19,
                       color: AppColors.textMuted,
                     ),
                   ),

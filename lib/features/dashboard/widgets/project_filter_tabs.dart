@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
-import 'package:opencode/shared/widgets/app_pill.dart';
 
-/// Segmented `All` / `Empty` filter with a live count on each tab.
+/// Segmented "All / Empty" filter with a live project count on each tab.
+///
+/// Both tabs share one rounded track so the control reads as a single,
+/// aligned element instead of two floating chips.
 class ProjectFilterTabs extends StatelessWidget {
   const ProjectFilterTabs({
     super.key,
@@ -13,19 +15,19 @@ class ProjectFilterTabs extends StatelessWidget {
     this.onChanged,
   });
 
-  /// Index 0 = all projects, index 1 = projects without files. Kept as plain
-  /// ints so this widget stays reusable outside the dashboard.
+  /// `0` = All, `1` = Empty.
   final int selected;
+
   final int allCount;
   final int emptyCount;
   final ValueChanged<int>? onChanged;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(AppSpacing.xs),
         decoration: BoxDecoration(
           color: AppColors.surfaceMuted,
-          borderRadius: AppRadii.pillAll,
+          borderRadius: AppRadii.mdAll,
           border: Border.all(color: AppColors.border),
         ),
         child: Row(
@@ -57,57 +59,83 @@ class _FilterTab extends StatelessWidget {
     required this.label,
     required this.count,
     required this.selected,
-    this.onTap,
+    required this.onTap,
   });
 
   final String label;
   final int count;
   final bool selected;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        height: 40,
-        decoration: BoxDecoration(
-          color: selected ? AppColors.surface : Colors.transparent,
-          borderRadius: AppRadii.pillAll,
-          boxShadow: selected ? AppShadows.subtle : null,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: AppRadii.pillAll,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Text(
+  Widget build(BuildContext context) => Material(
+        color: Colors.transparent,
+        borderRadius: AppRadii.smAll,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadii.smAll,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.surface : Colors.transparent,
+              borderRadius: AppRadii.smAll,
+              border: Border.all(
+                color: selected ? AppColors.border : Colors.transparent,
+              ),
+              boxShadow: selected ? AppShadows.subtle : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Flexible(
+                  child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.button.copyWith(
+                      fontSize: 13,
                       color: selected
-                          ? AppColors.accentDark
+                          ? AppColors.textPrimary
                           : AppColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  AppPill(
-                    label: '$count',
-                    dense: true,
-                    background:
-                        selected ? AppColors.accentSoft : AppColors.surface,
-                    foreground:
-                        selected ? AppColors.accentDark : AppColors.textMuted,
-                    borderColor: selected ? null : AppColors.border,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                _CountBadge(count: count, selected: selected),
+              ],
             ),
+          ),
+        ),
+      );
+}
+
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count, required this.selected});
+
+  final int count;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minWidth: 22),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs + 1,
+          vertical: 1,
+        ),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.accentSoft : AppColors.beige,
+          borderRadius: AppRadii.pillAll,
+        ),
+        child: Text(
+          '$count',
+          style: AppText.pill.copyWith(
+            fontSize: 11,
+            color: selected ? AppColors.accentDark : AppColors.textSecondary,
           ),
         ),
       );

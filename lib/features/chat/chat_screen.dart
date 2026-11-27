@@ -345,7 +345,7 @@ class _ChatComposer extends StatelessWidget {
                     hintText: 'Ask about this project…',
                     isDense: true,
                     filled: true,
-                    fillColor: AppColors.background,
+                    fillColor: AppColors.surfaceMuted,
                     hintStyle: AppText.bodySecondary
                         .copyWith(color: AppColors.textMuted),
                     contentPadding: const EdgeInsets.symmetric(
@@ -353,14 +353,14 @@ class _ChatComposer extends StatelessWidget {
                       vertical: AppSpacing.md,
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: AppRadii.lgAll,
+                      borderRadius: AppRadii.mdAll,
                       borderSide: const BorderSide(color: AppColors.border),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: AppRadii.lgAll,
+                      borderRadius: AppRadii.mdAll,
                       borderSide: const BorderSide(
                         color: AppColors.accent,
-                        width: 1.6,
+                        width: 1.3,
                       ),
                     ),
                   ),
