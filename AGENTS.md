@@ -13,7 +13,9 @@
 
 ## Release signing
 - This repository is **public**, so the upload keystore lives ONLY in GitHub Actions secrets: `ANDROID_KEYSTORE_BASE64` (base64 of the `.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never commit a keystore, `key.properties` or the keystore archive — `.gitignore` blocks them and `uploads/` is ignored.
-- The workflow decodes the secret to `android/opencode-release.jks` and writes `android/key.properties`; `android/app/build.gradle` then signs `release` with it, falling back to debug signing when the secret is absent. `Verify APK signature` prints the certificate the build was signed with.
+- The CI step `Recreate signing files from secrets` writes `android/opencode-release.jks` and `android/key.properties` **before** any build step, i.e. into the Gradle root project directory, and validates the JKS magic bytes (`feedfeed`). `storeFile` is written as `opencode-release.jks`, relative to `android/`.
+- `android/app/build.gradle` needs all four keys *and* an existing keystore; it prints `Opencode: release builds are signed with upload key '<alias>'` (or `... fall back to the DEBUG keystore (reason)`), so a misconfigured secret is obvious in the CI log. Local template: `android/key.properties.example`.
+- `Verify APK signature` runs `apksigner --print-certs` and fails the job when the APK is debug-signed while the secrets are configured.
 - Keep the keystore safe: Play requires the same upload key for updates. If it leaks, rotate it and update the secrets with `gh secret set`.
 
 ## Code rules

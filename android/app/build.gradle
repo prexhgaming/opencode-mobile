@@ -4,15 +4,63 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
-// Release signing is optional: when `android/key.properties` exists (it is
-// created by the GitHub Actions workflow from repository secrets) the release
-// build is signed with it, otherwise it falls back to the debug keystore so the
-// project always produces an installable APK.
-def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file("key.properties")
-def hasReleaseSigning = keystorePropertiesFile.exists()
+// ---------------------------------------------------------------------------
+// Release signing
+//
+// Credentials live in `android/key.properties`, i.e. the Gradle *root project*
+// directory. `.github/workflows/android.yml` recreates that file (and the
+// keystore) from repository secrets on every CI run, because this repository is
+// public and the keystore must never be committed — see .gitignore and
+// android/.gitignore.
+//
+// Format of android/key.properties (see android/key.properties.example):
+//   storeFile=opencode-release.jks     # absolute, or relative to android/
+//   storePassword=...
+//   keyAlias=...
+//   keyPassword=...
+//
+// Without that file — a plain `flutter run`, a fork, or a build without secrets
+// — the release build falls back to the debug keystore so the project still
+// produces an installable APK, and a loud warning is printed.
+// ---------------------------------------------------------------------------
+def keyPropertiesFile = rootProject.file("key.properties")
+def keyProperties = new Properties()
+if (keyPropertiesFile.exists()) {
+    keyPropertiesFile.withInputStream { keyProperties.load(it) }
+}
+
+File releaseStoreFile = null
+List<String> signingProblems = []
+
+if (!keyPropertiesFile.exists()) {
+    signingProblems.add("android/key.properties not found")
+} else {
+    ["storeFile", "storePassword", "keyAlias", "keyPassword"].each { String key ->
+        def value = keyProperties[key]
+        if (value == null || value.toString().trim().isEmpty()) {
+            signingProblems.add("'$key' missing from android/key.properties")
+        }
+    }
+    if (signingProblems.isEmpty()) {
+        // storeFile is accepted either absolute or relative to the android/ root.
+        String rawStorePath = keyProperties["storeFile"].toString().trim()
+        File candidate = new File(rawStorePath)
+        releaseStoreFile = candidate.isAbsolute()
+            ? candidate
+            : new File(rootProject.projectDir, rawStorePath)
+        if (!releaseStoreFile.exists()) {
+            signingProblems.add("keystore not found at ${releaseStoreFile.absolutePath}")
+        }
+    }
+}
+
+boolean hasReleaseSigning = signingProblems.isEmpty()
+def signingAlias = hasReleaseSigning ? keyProperties["keyAlias"] : null
+
 if (hasReleaseSigning) {
-    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+    logger.lifecycle("Opencode: release builds are signed with upload key '$signingAlias' (${releaseStoreFile.name})")
+} else {
+    logger.lifecycle("Opencode: release builds fall back to the DEBUG keystore (${signingProblems.join('; ')})")
 }
 
 android {
@@ -39,16 +87,22 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             release {
-                keyAlias = keystoreProperties["keyAlias"]
-                keyPassword = keystoreProperties["keyPassword"]
-                storeFile = keystoreProperties["storeFile"] ? file(keystoreProperties["storeFile"]) : null
-                storePassword = keystoreProperties["storePassword"]
+                storeFile = releaseStoreFile
+                storePassword = keyProperties["storePassword"].toString()
+                keyAlias = keyProperties["keyAlias"].toString()
+                keyPassword = keyProperties["keyPassword"].toString()
+                // v1 + v2 + v3 so the APK installs on every supported API level.
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
 
     buildTypes {
         release {
+            // Ternary is evaluated lazily, so signingConfigs.release is only
+            // touched when the upload key is actually available.
             signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled = false
             shrinkResources = false

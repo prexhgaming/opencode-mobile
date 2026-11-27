@@ -1,0 +1,16 @@
+# Example release signing configuration — copy to android/key.properties.
+#
+# android/key.properties is git-ignored and NEVER committed (this repository is
+# public). In CI the file, plus the keystore it points at, are recreated from
+# GitHub Actions secrets by .github/workflows/android.yml:
+#
+#   ANDROID_KEYSTORE_BASE64    base64 of the .jks file
+#   ANDROID_KEYSTORE_PASSWORD  store password
+#   ANDROID_KEY_ALIAS          key alias
+#   ANDROID_KEY_PASSWORD       key password
+#
+# storeFile may be absolute or relative to the android/ directory.
+storeFile=opencode-release.jks
+storePassword=your-store-password
+keyAlias=your-key-alias
+keyPassword=your-key-password
