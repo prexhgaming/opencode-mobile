@@ -7,7 +7,6 @@
 ## Build & release
 - `.github/workflows/android.yml`: JDK 17 + Flutter 3.29.3 (pinned) → `flutter build apk --release --split-per-abi` + `appbundle` → artifacts; pushing a `v*` tag also publishes a GitHub Release with the `gh` CLI.
 - `.github/workflows/ci.yml`: `flutter analyze --no-fatal-infos` + `flutter test`.
-- Release signing is optional: put `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` in repo secrets; otherwise `android/app/build.gradle` falls back to debug signing.
 - The Gradle wrapper **is committed** (`android/gradlew`, `android/gradle/wrapper/gradle-wrapper.jar` from gradle v8.11.1) so CI needs no scaffolding step. Keep it that way; `android/.gitignore` deliberately does not ignore it.
 - Launcher icons are generated PNGs: regenerate with `python3 tool/generate_launcher_icons.py` (stdlib only, no Pillow).
 
