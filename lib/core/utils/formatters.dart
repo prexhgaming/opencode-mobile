@@ -50,6 +50,27 @@ abstract final class Formatters {
         '${local.minute.toString().padLeft(2, '0')}';
   }
 
+  /// `42 s`, `1 m 42 s`, `1 h 05 m` — the elapsed labels in agent activity.
+  static String duration(int milliseconds) {
+    if (milliseconds <= 0) {
+      return '0 s';
+    }
+    final int totalSeconds = (milliseconds / 1000).round();
+    if (totalSeconds < 60) {
+      return '${totalSeconds < 1 ? 1 : totalSeconds} s';
+    }
+    final int minutes = totalSeconds ~/ 60;
+    final int seconds = totalSeconds % 60;
+    if (minutes < 60) {
+      return seconds == 0 ? '$minutes m' : '$minutes m $seconds s';
+    }
+    final int hours = minutes ~/ 60;
+    final int remainingMinutes = minutes % 60;
+    return remainingMinutes == 0
+        ? '$hours h'
+        : '$hours h $remainingMinutes m';
+  }
+
   /// `just now`, `5 min ago`, `3 h ago`, `2 d ago`, else the full date.
   static String relativeTime(DateTime value, {DateTime? now}) {
     final DateTime reference = (now ?? DateTime.now()).toUtc();

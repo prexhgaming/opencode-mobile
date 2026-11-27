@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  zyn-api is a self-hosted engine the user runs themselves: in Termux on the
+  same device (loopback) or on a machine in the same network. It only speaks
+  plain HTTP, and Android 9+ blocks cleartext by default, so the agent could
+  never reach it.
+
+  Android's domain rules cannot express an address range, and the base URL is
+  user-configurable (any LAN address), so cleartext has to be permitted for the
+  configured host rather than for a fixed list. The app only ever contacts the
+  single URL configured in Settings.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

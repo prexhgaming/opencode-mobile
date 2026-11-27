@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
+import 'package:opencode/data/api/zyn_api_exception.dart';
+import 'package:opencode/data/api/zyn_client.dart';
+import 'package:opencode/data/api/zyn_models.dart';
+import 'package:opencode/features/agent/widgets/zyn_model_picker.dart';
 import 'package:opencode/features/settings/ai_model_picker.dart';
+import 'package:opencode/shared/widgets/app_button.dart';
 import 'package:opencode/shared/widgets/app_card.dart';
 import 'package:opencode/shared/widgets/app_pill.dart';
 import 'package:opencode/shared/widgets/screen_header.dart';
@@ -65,6 +70,67 @@ class SettingsScreen extends StatelessWidget {
                           await settings.setDefaultModel(picked);
                         }
                       },
+                    ),
+                  ),
+                  const _SectionLabel('ZYN API ENGINE'),
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: <Widget>[
+                        _Row(
+                          icon: Icons.link_rounded,
+                          iconBackground: AppColors.accentAltSoft,
+                          iconColor: AppColors.accentAlt,
+                          title: 'Endpoint',
+                          subtitleWidget: Text(
+                            settings.apiBaseUrl,
+                            style: AppText.caption.copyWith(
+                              fontFamily: 'monospace',
+                              height: 1.4,
+                            ),
+                          ),
+                          onTap: () => _editEndpoint(context, settings),
+                        ),
+                        const _RowDivider(),
+                        _Row(
+                          icon: Icons.key_rounded,
+                          iconBackground: AppColors.beige,
+                          iconColor: AppColors.textSecondary,
+                          title: 'Local API key',
+                          subtitle: settings.hasApiKey
+                              ? '${_maskedKey(settings.apiKey)} · printed by zyn-api at startup'
+                              : 'Not set — copy the key zyn-api prints at startup',
+                          onTap: () => _editApiKey(context, settings),
+                        ),
+                        const _RowDivider(),
+                        _EngineTestRow(settings: settings),
+                        const _RowDivider(),
+                        _Row(
+                          icon: Icons.memory_rounded,
+                          iconBackground: AppColors.accentSoft,
+                          iconColor: AppColors.accent,
+                          title: 'Engine model',
+                          subtitle: 'Used by the main agent chat',
+                          trailing: AppPill(
+                            label: settings.engineModelId,
+                            dense: true,
+                            maxLabelWidth: 104,
+                            background: AppColors.accentSoft,
+                            foreground: AppColors.accentDark,
+                          ),
+                          onTap: () async {
+                            final ZynModel? picked = await showZynModelPicker(
+                              context,
+                              baseUrl: settings.apiBaseUrl,
+                              apiKey: settings.apiKey,
+                              selectedId: settings.engineModelId,
+                            );
+                            if (picked != null) {
+                              await settings.setEngineModel(picked.id);
+                            }
+                          },
+                        ),
+                      ],
                     ),
                   ),
                   const _SectionLabel('WORKSPACES'),
@@ -273,6 +339,214 @@ class _Row extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(onTap: onTap, child: body),
+    );
+  }
+}
+
+/// `sk-local-1a2b3c4d••••` — enough to recognise a key, never enough to leak it.
+String _maskedKey(String key) {
+  final String trimmed = key.trim();
+  if (trimmed.length <= 10) {
+    return '••••';
+  }
+  return '${trimmed.substring(0, 10)}••••';
+}
+
+/// Edits the engine endpoint. The value is normalised on save, so a bare host
+/// or the dashboard URL both end up as a usable `/v1` base.
+Future<void> _editEndpoint(
+  BuildContext context,
+  SettingsProvider settings,
+) async {
+  final TextEditingController controller =
+      TextEditingController(text: settings.apiBaseUrl);
+  final String? value = await showDialog<String>(
+    context: context,
+    builder: (BuildContext dialogContext) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text('Engine endpoint', style: AppText.cardTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Base URL of your zyn-api server. Loopback works when it runs on '
+            'this device (Termux).',
+            style: AppText.caption,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            style: AppText.mono.copyWith(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: SettingsProvider.defaultApiBaseUrl,
+              hintStyle: AppText.caption,
+              border: OutlineInputBorder(borderRadius: AppRadii.smAll),
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.ghost,
+          size: AppButtonSize.small,
+          onPressed: () => Navigator.of(dialogContext).pop(),
+        ),
+        AppButton(
+          label: 'Save',
+          size: AppButtonSize.small,
+          onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (value != null && value.trim().isNotEmpty) {
+    await settings.setApiBaseUrl(value);
+  }
+}
+
+/// Edits the local API key zyn-api prints at startup.
+Future<void> _editApiKey(
+  BuildContext context,
+  SettingsProvider settings,
+) async {
+  final TextEditingController controller =
+      TextEditingController(text: settings.apiKey);
+  final String? value = await showDialog<String>(
+    context: context,
+    builder: (BuildContext dialogContext) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text('Local API key', style: AppText.cardTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'The key zyn-api prints at startup (sk-local-…), or one created in '
+            'its admin dashboard.',
+            style: AppText.caption,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: controller,
+            autofocus: true,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: AppText.mono.copyWith(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'sk-local-…',
+              hintStyle: AppText.caption,
+              border: OutlineInputBorder(borderRadius: AppRadii.smAll),
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.ghost,
+          size: AppButtonSize.small,
+          onPressed: () => Navigator.of(dialogContext).pop(),
+        ),
+        AppButton(
+          label: 'Save',
+          size: AppButtonSize.small,
+          onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  await settings.setApiKey(value ?? settings.apiKey);
+}
+
+/// Probes `GET /health` and reports the result in place.
+class _EngineTestRow extends StatefulWidget {
+  const _EngineTestRow({required this.settings});
+
+  final SettingsProvider settings;
+
+  @override
+  State<_EngineTestRow> createState() => _EngineTestRowState();
+}
+
+class _EngineTestRowState extends State<_EngineTestRow> {
+  bool _testing = false;
+  bool _ok = false;
+  String? _result;
+
+  Future<void> _test() async {
+    setState(() {
+      _testing = true;
+      _result = null;
+    });
+    final SettingsProvider settings = widget.settings;
+    if (!settings.hasApiKey) {
+      setState(() {
+        _testing = false;
+        _ok = false;
+        _result = 'Add the local API key first.';
+      });
+      return;
+    }
+    try {
+      final ZynHealth health = await ZynClient(
+        baseUrl: settings.apiBaseUrl,
+        apiKey: settings.apiKey,
+      ).health();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _testing = false;
+        _ok = health.isOk;
+        _result = health.isOk
+            ? 'Connected · ${health.summary}'
+            : 'Reached the server, but it reports "${health.status}".';
+      });
+    } on ZynApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _testing = false;
+        _ok = false;
+        _result = error.friendlyMessage;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Row(
+      icon: Icons.wifi_tethering_rounded,
+      iconBackground: AppColors.successSoft,
+      iconColor: AppColors.success,
+      title: 'Test connection',
+      subtitle: _result ?? 'Calls GET /health on the engine',
+      trailing: _testing
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.accent,
+              ),
+            )
+          : Icon(
+              _ok ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+              size: 20,
+              color: _ok ? AppColors.success : AppColors.textMuted,
+            ),
+      onTap: _testing ? null : _test,
     );
   }
 }

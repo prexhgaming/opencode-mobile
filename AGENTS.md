@@ -3,7 +3,7 @@
 ## Environment
 - There is **no Flutter SDK, Dart SDK or Android SDK** in this dev sandbox (low-memory device). Never run `flutter`, `dart`, `gradle` or `apk add` here — no local builds, no dependency installs beyond editing files.
 - All compilation, tests and APK/AAB packaging happen in **GitHub Actions**. Push to `main` to trigger the build.
-- Because there is no compiler here, run `python3 tool/check_dart_balance.py` before pushing: it flags unbalanced braces/brackets/quotes in `lib/` and `test/` (it understands Dart raw strings such as `r'\'`).
+- Because there is no compiler here, run `python3 tool/check_dart_balance.py` before pushing: it flags unbalanced braces/brackets/quotes in `lib/` and `test/` (it understands Dart raw strings such as `r'\'`). Also run `python3 tool/check_imports.py`, which verifies that every `package:opencode/...` import points at a real file.
 
 ## Build & release
 - `.github/workflows/android.yml`: JDK 17 + Flutter 3.29.3 (pinned) → `flutter build apk --release --split-per-abi` + `appbundle`; pushing a `v*` tag also publishes a GitHub Release with the `gh` CLI.
@@ -26,3 +26,10 @@
 - State: `ProjectProvider` (ChangeNotifier) owns projects, the All/Empty filter and all counters; UI reads counts from it so cards/tabs stay in sync.
 - Theme tokens only: colours, radii, spacing and text styles come from `lib/core/theme/app_theme.dart` (`AppColors`, `AppRadii`, `AppSpacing`, `AppText`) — no hard-coded values in screens.
 - Screens are feature-first under `lib/features/<feature>/` with local `widgets/` subfolders; reusable widgets live in `lib/shared/widgets/`.
+
+## Agent engine
+- The main **Chat** tab is engine-driven (`lib/features/agent/`, `lib/services/agent_engine.dart`, `lib/data/api/`). Its transcript lives in `chat/agent_timeline.json`; the per-project `chat/history.json` is a separate, older store — never merge the two.
+- Engine settings (endpoint, local API key, engine model, bound project) live in the app-level `settings.json`, never inside a project sandbox. `SettingsProvider.normalizeBaseUrl` rewrites whatever the user pastes into an absolute base ending in `/v1`, so build URLs from the getters (`chatCompletionsUrl`, `modelsUrl`, `healthUrl`) instead of concatenating.
+- Tool names must stay clear of zyn-api's reserved list (`zynReservedToolNames` in `lib/tools/agent_tool.dart`): the engine suffixes those names on the wire and restores them on the way back, so reusing one would make the transcript and the wire disagree. `test/tool_registry_test.dart` enforces this.
+- The agent is bound to one `ProjectSandbox` per engine instance; every tool path goes through `sanitizeRelativePath`. Never give a tool a raw `File` path built by hand.
+- The engine endpoint is plain HTTP on loopback/LAN, which is why `android/app/src/main/res/xml/network_security_config.xml` exists and is referenced from the manifest. Keep it scoped to that use.

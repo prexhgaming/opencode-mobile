@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:opencode/core/utils/formatters.dart';
 import 'package:opencode/data/sandbox/project_sandbox.dart';
+import 'package:opencode/models/agent_event.dart';
 import 'package:opencode/models/ai_model.dart';
 import 'package:opencode/models/chat_message.dart';
 import 'package:opencode/models/project.dart';
@@ -201,6 +202,14 @@ class ProjectRepository {
 
   Future<void> saveChat(String projectId, List<ChatMessage> messages) =>
       sandboxFor(projectId).writeChatHistory(messages);
+
+  // --- Project scoped agent timeline --------------------------------------
+
+  Future<List<AgentEvent>> loadAgentTimeline(String projectId) =>
+      sandboxFor(projectId).readAgentTimeline();
+
+  Future<void> saveAgentTimeline(String projectId, List<AgentEvent> events) =>
+      sandboxFor(projectId).writeAgentTimeline(events);
 
   Future<Map<String, dynamic>> loadProjectSettings(String projectId) =>
       sandboxFor(projectId).readSettings();

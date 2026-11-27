@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:opencode/data/local/json_store.dart';
+import 'package:opencode/models/agent_event.dart';
 import 'package:opencode/models/ai_model.dart';
 import 'package:opencode/models/chat_message.dart';
 import 'package:opencode/models/project.dart';
@@ -56,6 +57,7 @@ class ProjectSandbox {
   static const String projectFileName = 'project.json';
   static const String settingsFileName = 'settings.json';
   static const String chatHistoryFileName = 'history.json';
+  static const String agentTimelineFileName = 'agent_timeline.json';
 
   String get filesPath => p.join(rootPath, filesDirName);
   String get chatPath => p.join(rootPath, chatDirName);
@@ -69,6 +71,7 @@ class ProjectSandbox {
   File get projectFile => File(p.join(metaPath, projectFileName));
   File get settingsFile => File(p.join(metaPath, settingsFileName));
   File get chatHistoryFile => File(p.join(chatPath, chatHistoryFileName));
+  File get agentTimelineFile => File(p.join(chatPath, agentTimelineFileName));
 
   /// Project id = sandbox folder name.
   String get projectId => p.basename(rootPath);
@@ -283,6 +286,25 @@ class ProjectSandbox {
     await chatDirectory.create(recursive: true);
     await JsonStore(chatHistoryFile)
         .writeList(messages.map((ChatMessage m) => m.toJson()).toList());
+  }
+
+  // --- Agent timeline ------------------------------------------------------
+
+  /// The persisted agent conversation for this project.
+  ///
+  /// Kept separate from [chatHistoryFile] on purpose: the project chat screen
+  /// and the agent are independent transcripts, so a damaged agent session
+  /// cannot take the chat screen's history with it.
+  Future<List<AgentEvent>> readAgentTimeline() async {
+    final List<Map<String, dynamic>> raw =
+        await JsonStore(agentTimelineFile).readList();
+    return raw.map(AgentEvent.fromJson).toList(growable: false);
+  }
+
+  Future<void> writeAgentTimeline(List<AgentEvent> events) async {
+    await chatDirectory.create(recursive: true);
+    await JsonStore(agentTimelineFile)
+        .writeList(events.map((AgentEvent event) => event.toJson()).toList());
   }
 
   // --- Lifecycle -----------------------------------------------------------

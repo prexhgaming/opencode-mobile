@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:opencode/data/repositories/project_repository.dart';
+import 'package:opencode/data/sandbox/project_sandbox.dart';
+import 'package:opencode/models/agent_event.dart';
 import 'package:opencode/models/chat_message.dart';
 import 'package:opencode/models/project.dart';
 import 'package:opencode/models/workspace_file.dart';
@@ -143,6 +145,19 @@ class ProjectProvider extends ChangeNotifier {
 
   Future<void> saveChat(String projectId, List<ChatMessage> messages) =>
       _repository.saveChat(projectId, messages);
+
+  // --- Project scoped agent timeline --------------------------------------
+
+  Future<List<AgentEvent>> loadAgentTimeline(String projectId) =>
+      _repository.loadAgentTimeline(projectId);
+
+  Future<void> saveAgentTimeline(String projectId, List<AgentEvent> events) =>
+      _repository.saveAgentTimeline(projectId, events);
+
+  /// The sandbox the agent is allowed to work in. Handing out a sandbox (rather
+  /// than a path) is what keeps tool access inside one project.
+  ProjectSandbox sandboxFor(String projectId) =>
+      _repository.sandboxFor(projectId);
 
   // --- Project scoped files ------------------------------------------------
 
