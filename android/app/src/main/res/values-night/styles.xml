@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Opencode theme is always warm/light, so the night variant only
+         differs in the platform parent used for the system chrome. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:statusBarColor">@color/opencode_splash_background</item>
+        <item name="android:navigationBarColor">@color/opencode_splash_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/opencode_app_background</item>
+        <item name="android:statusBarColor">@color/opencode_app_background</item>
+        <item name="android:navigationBarColor">@color/opencode_app_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

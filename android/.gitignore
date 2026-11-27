@@ -1,0 +1,10 @@
+# The Gradle wrapper (gradlew, gradlew.bat, gradle-wrapper.jar) is committed on
+# purpose so GitHub Actions can run ./gradlew without regenerating a scaffold.
+gradle-app.setting
+.gradle/
+/local.properties
+/captures/
+key.properties
+*.jks
+*.keystore
+GeneratedPluginRegistrant.java

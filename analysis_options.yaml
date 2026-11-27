@@ -1,0 +1,16 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+  errors:
+    # The project must build on several Flutter releases; deprecation notices
+    # from newer SDKs should not fail `flutter analyze` in CI.
+    deprecated_member_use: ignore
+    deprecated_member_use_from_same_package: ignore
+    todo: ignore
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    avoid_print: true

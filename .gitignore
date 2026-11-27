@@ -1,0 +1,38 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+
+# Android
+android/.gradle/
+android/captures/
+android/local.properties
+android/key.properties
+android/app/upload-keystore.jks
+android/app/*.jks
+android/app/*.keystore
+*.apk
+*.aab
+
+# Signing material — this repository is public, so the keystore and its
+# credentials are stored in GitHub Actions secrets and must never be committed.
+uploads/
+*.jks
+*.keystore
+*.p12
+*.pepk
+key.properties
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# PolyDev
+.polydev/
