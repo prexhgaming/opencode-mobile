@@ -179,7 +179,7 @@ class AgentEngine extends ChangeNotifier {
     try {
       await _runLoop();
     } on ZynApiException catch (error) {
-      _appendError(error.friendlyMessage, detail: error.detail);
+      _appendError(error.friendlyMessage, detail: error.toString());
     } on Object catch (error) {
       _appendError('Unexpected failure: $error');
     } finally {
@@ -314,7 +314,7 @@ class AgentEngine extends ChangeNotifier {
       }
       thinking.stop();
       _replace(
-        reasoningId,
+        reasoningId!,
         (AgentEvent event) => event.copyWith(
           status: AgentEventStatus.success,
           elapsedMs: thinking.elapsedMilliseconds,
@@ -340,7 +340,7 @@ class AgentEngine extends ChangeNotifier {
           }
           reasoning.write(chunk.reasoning);
           _replace(
-            reasoningId,
+            reasoningId!,
             (AgentEvent event) => event.copyWith(reasoning: reasoning.toString()),
           );
         }
@@ -360,7 +360,7 @@ class AgentEngine extends ChangeNotifier {
           }
           text.write(chunk.content);
           _replace(
-            assistantId,
+            assistantId!,
             (AgentEvent event) => event.copyWith(text: text.toString()),
           );
         }
@@ -395,7 +395,7 @@ class AgentEngine extends ChangeNotifier {
       await subscription.cancel();
       if (assistantId != null) {
         _replace(
-          assistantId,
+          assistantId!,
           (AgentEvent event) => event.copyWith(status: AgentEventStatus.success),
         );
       }

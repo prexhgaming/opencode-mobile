@@ -174,7 +174,7 @@ class ZynApiException implements Exception {
     if (isConnectionFailure) {
       return 'Could not reach the engine at ${endpoint ?? 'the configured address'}.\n'
           'Start zyn-api (Termux: `npm start`) and confirm the address in '
-          'Settings → Zyn API engine.\n\n_$message_';
+          'Settings → Zyn API engine.\n\n${message}';
     }
     return message;
   }

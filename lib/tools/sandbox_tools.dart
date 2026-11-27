@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:opencode/data/sandbox/project_sandbox.dart';
 import 'package:opencode/models/agent_event.dart';
+import 'package:opencode/models/workspace_file.dart';
 import 'package:opencode/tools/agent_tool.dart';
 
 /// The agent's toolkit, bound to exactly one project sandbox.

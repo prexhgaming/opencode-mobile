@@ -102,7 +102,7 @@ class ToolCallAccumulator {
     final List<int> indexes = _partials.keys.toList()..sort();
     final List<ToolCallRequest> calls = <ToolCallRequest>[];
     for (final int index in indexes) {
-      final _PartialCall partial = _partials[index];
+      final _PartialCall partial = _partials[index]!;
       final ToolCallRequest? call = ToolCallRequest.parse(
         id: partial.id,
         name: partial.name.toString().trim(),
