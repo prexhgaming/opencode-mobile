@@ -63,11 +63,24 @@ jobs:
           storeFile=$(pwd)/android/opencode-release.jks
           EOF
 
+      - name: Report signing configuration
+        run: |
+          if [ -f android/key.properties ]; then
+            echo "Release keystore is configured — APKs will be signed with the upload key."
+          else
+            echo "::warning::No keystore secret found — falling back to debug signing."
+          fi
+
       - name: Build release APKs (split per ABI)
         run: flutter build apk --release --split-per-abi
 
       - name: Build release App Bundle
         run: flutter build appbundle --release
+
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4

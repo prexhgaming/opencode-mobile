@@ -11,6 +11,11 @@
 - The Gradle wrapper **is committed** (`android/gradlew`, `android/gradle/wrapper/gradle-wrapper.jar` from gradle v8.11.1) so CI needs no scaffolding step. Keep it that way; `android/.gitignore` deliberately does not ignore it.
 - Launcher icons are generated PNGs: regenerate with `python3 tool/generate_launcher_icons.py` (stdlib only, no Pillow).
 
+## Release signing
+- This repository is **public**, so the upload keystore lives ONLY in GitHub Actions secrets: `ANDROID_KEYSTORE_BASE64` (base64 of the `.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never commit a keystore, `key.properties` or the keystore archive — `.gitignore` blocks them and `uploads/` is ignored.
+- The workflow decodes the secret to `android/opencode-release.jks` and writes `android/key.properties`; `android/app/build.gradle` then signs `release` with it, falling back to debug signing when the secret is absent. `Verify APK signature` prints the certificate the build was signed with.
+- Keep the keystore safe: Play requires the same upload key for updates. If it leaks, rotate it and update the secrets with `gh secret set`.
+
 ## Code rules
 - **Project isolation is enforced in `lib/data/sandbox/project_sandbox.dart`**: every read/write of project data must go through a `ProjectSandbox` instance; never build project paths with string concatenation, and never accept a path that has not passed `sanitizeRelativePath`.
 - Each project owns `<appDocuments>/workspaces/<project-slug>/` with `files/`, `chat/history.json` and `meta/{project,settings}.json`. A new project starts **empty** — never seed sample/placeholder projects.
