@@ -16,8 +16,10 @@ class SseDecoder {
   /// `data:` values of the event currently being received.
   final List<String> _dataLines = <String>[];
 
-  /// True while an event has started but not yet been terminated.
-  bool get hasPendingEvent => _dataLines.isNotEmpty;
+  /// True while data is buffered that [close] would still hand back: either an
+  /// event that started but was never terminated, or a final line still waiting
+  /// for its newline.
+  bool get hasPendingEvent => _dataLines.isNotEmpty || _pendingLine.isNotEmpty;
 
   /// Feeds decoded text and returns every payload completed by it.
   ///
