@@ -24,8 +24,9 @@ no Android SDK is needed on the machine that edits it.
 - **Per-project IDE** — browse, create, edit, save and delete files, with a path
   guard that rejects `..`, absolute paths and drive letters.
 - **Main agent chat** — a real streaming conversation with the zyn-api engine:
-  tool calls (read/write/edit files, search, run commands), a live activity
-  timeline, plan approval, a stop button and per-project persistence.
+  tool calls (read/write/edit files, search; `run_terminal_command` is still a
+  placeholder), a live activity timeline, plan approval, a stop button and
+  per-project persistence.
 - **Engine settings** — endpoint, local API key, connection test and a live model
   picker; the agent is always bound to exactly one project workspace.
 - **Settings** — default AI model, reduced motion, sandbox root path, version info.
@@ -179,3 +180,8 @@ The **per-project** `ChatScreen` (opened from a project card) still produces a
 clearly-marked stub reply: it keeps its own local history but does not call a model
 yet. The **Chat** tab is the real engine-backed conversation; pointing the
 per-project screen at the same engine is the next step.
+
+The agent's `run_terminal_command` tool is a placeholder too: it returns a
+"Not executed" notice instead of spawning a process, since a Flutter app on
+Android cannot fork a shell without Termux. Wiring a terminal engine into
+`SandboxTools._terminalPlaceholder` is what turns it on.

@@ -172,7 +172,7 @@ void main() {
       expect(result.output, contains('src/app.dart'));
     });
 
-    test('runs a shell command inside the workspace', () async {
+    test('run_terminal_command reports that no terminal engine is wired in', () async {
       await registry.executeByName(
         'write_file',
         <String, dynamic>{'path': 'hello.txt', 'content': 'hi'},
@@ -181,8 +181,11 @@ void main() {
         'run_terminal_command',
         <String, dynamic>{'command': 'cat hello.txt'},
       );
+      // Not an error: the run continues, the model just learns nothing executed.
       expect(result.isError, isFalse, reason: result.output);
-      expect(result.output, contains('hi'));
+      expect(result.output, contains('Not executed'));
+      expect(result.output, contains('cat hello.txt'));
+      expect(result.detail, contains('not wired in'));
     });
 
     test('present_plan suspends for approval instead of finishing', () async {

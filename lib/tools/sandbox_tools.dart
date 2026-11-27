@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -409,11 +408,11 @@ class SandboxTools {
   AgentTool _runTerminalTool() => AgentTool(
         name: 'run_terminal_command',
         description:
-            'Run a shell command inside the project workspace and return its '
-            'output. The working directory is the workspace root. Use it for git, '
-            'builds and quick inspections; prefer the file tools for reading and '
-            'writing. The device sandbox restricts some binaries — a refusal is '
-            'reported as the command output.',
+            'Placeholder: terminal execution is not wired into this build yet, so '
+            'the command is NOT run and nothing in the workspace changes. The call '
+            'returns a notice saying the terminal engine is still missing. Use '
+            'read_file, write_file, edit_file, list_files and search_files to '
+            'inspect and change the project instead.',
         parameters: <String, dynamic>{
           'type': 'object',
           'properties': <String, dynamic>{
@@ -433,83 +432,23 @@ class SandboxTools {
         presentParticiple: 'Running',
         execute: (Map<String, dynamic> arguments) async {
           final String command = _requiredString(arguments, 'command');
-          final int timeoutMs = (_optionalInt(arguments, 'timeout_ms') ?? defaultCommandTimeoutMs)
-              .clamp(1000, 600000);
-          return _runCommand(command, Duration(milliseconds: timeoutMs));
+          return _terminalPlaceholder(command);
         },
       );
 
-  Future<ToolExecutionResult> _runCommand(String command, Duration timeout) async {
-    final Stopwatch stopwatch = Stopwatch()..start();
-    Process process;
-    try {
-      // The workspace is created on demand: a brand new project has no files/
-      // yet, and Process.start fails on a missing working directory.
-      await sandbox.filesDirectory.create(recursive: true);
-      process = await Process.start(
-        'sh',
-        <String>['-c', command],
-        workingDirectory: sandbox.filesPath,
-      );
-    } on ProcessException catch (error) {
-      return ToolExecutionResult.error(
-        'Could not run the command: ${error.message}.',
-        detail: error.message,
-      );
-    } on FileSystemException catch (error) {
-      return ToolExecutionResult.error(
-        'Could not start a shell in the workspace: ${error.message}',
-      );
-    }
-
-    final Future<String> stdoutFuture = process.stdout.transform(utf8.decoder).join();
-    final Future<String> stderrFuture = process.stderr.transform(utf8.decoder).join();
-
-    int exitCode = 0;
-    bool timedOut = false;
-    try {
-      exitCode = await process.exitCode.timeout(timeout);
-    } on TimeoutException {
-      timedOut = true;
-      process.kill(ProcessSignal.sigkill);
-      exitCode = -1;
-    }
-
-    String stdout = '';
-    String stderr = '';
-    try {
-      stdout = await stdoutFuture;
-      stderr = await stderrFuture;
-    } on FileSystemException {
-      // A killed process can tear its pipes down mid-read; whatever was already
-      // buffered is still worth showing.
-    }
-    stopwatch.stop();
-
-    final String combined = <String>[
-      if (stdout.trim().isNotEmpty) stdout.trimRight(),
-      if (stderr.trim().isNotEmpty) 'stderr:\n${stderr.trimRight()}',
-    ].join('\n');
-    final String body = _truncate(combined);
-    final String seconds = (stopwatch.elapsedMilliseconds / 1000).toStringAsFixed(1);
-
-    if (timedOut) {
-      return ToolExecutionResult.error(
-        'Command timed out after ${timeout.inMilliseconds ~/ 1000}s and was killed.'
-        '${body.isEmpty ? '' : '\n\n$body'}',
-        detail: body.isEmpty ? 'Timed out.' : body,
-      );
-    }
-    final String summary = body.isEmpty ? '(no output)' : body;
-    if (exitCode != 0) {
-      return ToolExecutionResult.error(
-        'Command failed with exit code $exitCode after ${seconds}s.\n\n$summary',
-        detail: body.isEmpty ? '(no output)' : body,
-      );
-    }
+  /// The terminal has no execution backend yet. Reporting that explicitly (and
+  /// not as a failure) keeps the model honest — it sees that nothing ran, so it
+  /// cannot describe output that never happened — while the timeline still shows
+  /// the requested command.
+  ToolExecutionResult _terminalPlaceholder(String command) {
     return ToolExecutionResult.ok(
-      'Exit code 0 after ${seconds}s.\n\n$summary',
-      detail: body.isEmpty ? '(no output)' : body,
+      'Not executed: this build has no terminal engine yet, so the command never '
+      'ran and the workspace is unchanged.\n\n'
+      'Requested command:\n$command\n\n'
+      'Use read_file, write_file, edit_file, list_files and search_files to '
+      'inspect and change the project, and tell the user the terminal is not '
+      'available yet.',
+      detail: 'Terminal engine not wired in yet.',
     );
   }
 
