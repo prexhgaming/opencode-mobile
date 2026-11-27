@@ -5,7 +5,8 @@
 - All compilation, tests and APK/AAB packaging happen in **GitHub Actions**. Push to `main` to trigger the build.
 
 ## Build & release
-- `.github/workflows/android.yml`: JDK 17 + Flutter 3.29.3 (pinned) → `flutter build apk --release --split-per-abi` + `appbundle` → artifacts; pushing a `v*` tag also publishes a GitHub Release with the `gh` CLI.
+- `.github/workflows/android.yml`: JDK 17 + Flutter 3.29.3 (pinned) → `flutter build apk --release --split-per-abi` + `appbundle`; pushing a `v*` tag also publishes a GitHub Release with the `gh` CLI.
+- Each split APK is uploaded as its **own** artifact (`opencode-apk-arm64-v8a`, `opencode-apk-armeabi-v7a`, `opencode-apk-x86_64`) plus `opencode-aab` — never bundle the APKs into one multi-file artifact, so a single ABI can be downloaded directly.
 - `.github/workflows/ci.yml`: `flutter analyze --no-fatal-infos` + `flutter test`.
 - The Gradle wrapper **is committed** (`android/gradlew`, `android/gradle/wrapper/gradle-wrapper.jar` from gradle v8.11.1) so CI needs no scaffolding step. Keep it that way; `android/.gitignore` deliberately does not ignore it.
 - Launcher icons are generated PNGs: regenerate with `python3 tool/generate_launcher_icons.py` (stdlib only, no Pillow).

@@ -119,11 +119,41 @@ jobs:
             echo "::warning::Signing secrets are absent; the APK is debug-signed."
           fi
 
-      - name: Upload APK artifacts
+      - name: List built APKs
+        run: |
+          set -euo pipefail
+          {
+            echo "### Built APKs"
+            echo ""
+            echo "| File | Size |"
+            echo "| --- | --- |"
+            for apk in build/app/outputs/flutter-apk/*.apk; do
+              echo "| $(basename "$apk") | $(du -h "$apk" | cut -f1) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -lh build/app/outputs/flutter-apk/*.apk
+
+      # Each ABI is uploaded as its own artifact so it can be downloaded
+      # individually instead of being bundled into one zip.
+      - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v4
         with:
-          name: opencode-apks
-          path: build/app/outputs/flutter-apk/*.apk
+          name: opencode-apk-arm64-v8a
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+
+      - name: Upload armeabi-v7a APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-apk-armeabi-v7a
+          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          if-no-files-found: error
+
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-apk-x86_64
+          path: build/app/outputs/flutter-apk/app-x86_64-release.apk
           if-no-files-found: error
 
       - name: Upload App Bundle artifact
