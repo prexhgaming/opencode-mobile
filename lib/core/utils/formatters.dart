@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 /// Number / byte / date formatting helpers used across the UI.
 ///
 /// Kept dependency-free (no `intl`) so the app stays tiny and fully offline.
