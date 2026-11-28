@@ -6,12 +6,11 @@
 - Because there is no compiler here, run `python3 tool/check_dart_balance.py` before pushing: it flags unbalanced braces/brackets/quotes in `lib/` and `test/` (it understands Dart raw strings such as `r'\'`). Also run `python3 tool/check_imports.py`, which verifies that every `package:opencode/...` import points at a real file.
 
 ## Build & release
-- `.github/workflows/android.yml`: JDK 17 + Flutter 3.29.3 (pinned) → `flutter build apk --release --split-per-abi` + `appbundle`; pushing a `v*` tag also publishes a GitHub Release with the `gh` CLI.
+- `.github/workflows/android.yml`: JDK 17 + Flutter 3.29.3 (pinned) → `flutter analyze --no-fatal-infos` + `flutter test` first, then `flutter build apk --release --split-per-abi` + `appbundle`; pushing a `v*` tag also publishes a GitHub Release with the `gh` CLI. This is the only workflow.
 - Each split APK is uploaded as its **own** artifact (`opencode-apk-arm64-v8a`, `opencode-apk-armeabi-v7a`, `opencode-apk-x86_64`) plus `opencode-aab` — never bundle the APKs into one multi-file artifact, so a single ABI can be downloaded directly.
-- `.github/workflows/ci.yml`: `flutter analyze --no-fatal-infos` + `flutter test`.
 - The Gradle wrapper **is committed** (`android/gradlew`, `android/gradle/wrapper/gradle-wrapper.jar` from gradle v8.11.1) so CI needs no scaffolding step. Keep it that way; `android/.gitignore` deliberately does not ignore it.
 - Launcher icons are generated PNGs: regenerate with `python3 tool/generate_launcher_icons.py` (stdlib only, no Pillow).
-- `flutter_markdown_plus` is pinned to **1.0.7**: 1.0.8+ pulls `markdown >=7.3.1`, which needs Dart ^3.9.0, but CI runs Dart 3.7.2 (Flutter 3.29.3). Bumping it requires bumping the Flutter version in both workflows first.
+- `flutter_markdown_plus` is pinned to **1.0.7**: 1.0.8+ pulls `markdown >=7.3.1`, which needs Dart ^3.9.0, but CI runs Dart 3.7.2 (Flutter 3.29.3). Bumping it requires bumping the Flutter version in the workflow first.
 - `flutter analyze --no-fatal-infos` still treats **warnings** as fatal, so an unused import or an unused constructor parameter fails CI just like an error.
 
 ## Release signing

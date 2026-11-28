@@ -150,17 +150,70 @@ void main() {
       expect(result.output, contains('size: 7 bytes'));
     });
 
-    test('diagnostics reports a blocked path as a failure', () async {
+    test('diagnostics treats a blocked path as the sandbox working', () async {
       final ToolExecutionResult result = await registry.executeByName(
         'workspace_diagnostics',
         <String, dynamic>{'path': '../outside.txt'},
       );
-      expect(result.isError, isTrue);
-      expect(result.output, contains('FAILED'));
+      expect(result.output, contains('blocked by the sandbox'));
       expect(
         result.output,
-        contains('verdict: the workspace has a real problem'),
+        contains('verdict: create, write, list and read all work'),
       );
+    });
+
+    test('diagnostics resolves "." to the workspace root', () async {
+      final ToolExecutionResult result = await registry.executeByName(
+        'workspace_diagnostics',
+        <String, dynamic>{'path': '.'},
+      );
+      expect(result.isError, isFalse, reason: result.output);
+      expect(result.output, contains('resolved ".": ${sandbox.filesPath}'));
+      expect(result.output, isNot(contains('FAILED')));
+    });
+
+    test('diagnostics reports the shell cwd, not the app process cwd', () async {
+      final ToolExecutionResult result =
+          await registry.executeByName('workspace_diagnostics', <String, dynamic>{});
+      expect(result.output, contains('shell cwd: ${sandbox.filesPath}'));
+      expect(result.output, contains('app process cwd (not used by any tool):'));
+      expect(result.output, contains('bash confinement: enforced'));
+    });
+
+    test('bash refuses to leave the workspace', () async {
+      // Absolute path outside the workspace.
+      final ToolExecutionResult absolute = await registry.executeByName(
+        'bash',
+        <String, dynamic>{'command': 'cat /etc/passwd'},
+      );
+      expect(absolute.isError, isTrue);
+      expect(absolute.output, contains('outside the workspace'));
+      expect(absolute.output, contains('Command not run'));
+
+      // Relative traversal.
+      final ToolExecutionResult traversal = await registry.executeByName(
+        'bash',
+        <String, dynamic>{'command': 'cd .. && ls'},
+      );
+      expect(traversal.isError, isTrue);
+      expect(traversal.output, contains('outside the workspace'));
+
+      // Reading app-private data above the workspace root.
+      final ToolExecutionResult appData = await registry.executeByName(
+        'bash',
+        <String, dynamic>{'command': 'cat ${sandbox.rootPath}/../settings.json'},
+      );
+      expect(appData.isError, isTrue);
+      expect(appData.output, contains('outside the workspace'));
+    });
+
+    test('bash still runs ordinary in-workspace commands', () async {
+      final ToolExecutionResult result = await registry.executeByName(
+        'bash',
+        <String, dynamic>{'command': 'pwd -P && echo hi'},
+      );
+      expect(result.isError, isFalse, reason: result.output);
+      expect(result.output, contains(sandbox.filesPath));
     });
 
     test('the agent and the IDE address the same workspace', () async {

@@ -7,6 +7,7 @@ import 'package:opencode/data/sandbox/project_sandbox.dart';
 import 'package:opencode/models/agent_event.dart';
 import 'package:opencode/models/workspace_file.dart';
 import 'package:opencode/tools/agent_tool.dart';
+import 'package:path/path.dart' as p;
 
 /// The agent's toolkit, bound to exactly one project sandbox.
 ///
@@ -489,9 +490,10 @@ class SandboxTools {
             'Run a shell command. The command runs with its working directory set '
             'to the project workspace root, so a file it creates is the same file '
             'read/write/edit/glob/grep see, and the same file the IDE shows. Use '
-            'relative paths. Output and the exit code are returned; a non-zero '
-            'exit is reported as a failure. Keep commands short — this runs on a '
-            'phone.',
+            'relative paths: absolute paths outside the workspace and any ".." '
+            'segment are refused, and the command is not run. Output and the exit '
+            'code are returned; a non-zero exit is reported as a failure. Keep '
+            'commands short — this runs on a phone.',
         parameters: <String, dynamic>{
           'type': 'object',
           'properties': <String, dynamic>{
@@ -542,18 +544,28 @@ class SandboxTools {
       );
     }
 
+    // Refuse the command before spawning anything: a path that leaves the
+    // workspace is the one escape a cwd alone cannot prevent.
+    final String? outside = _outsideWorkspacePath(command, root);
+    if (outside != null) {
+      return ToolExecutionResult.error(
+        'Command not run: "$outside" is outside the workspace.\n\n'
+        'bash is confined to $root. Use a path relative to the workspace root '
+        '(for example `cat notes.txt`), or use the read tool. Absolute paths '
+        'outside the workspace and any ".." segment are refused.',
+      );
+    }
+
     Process? process;
     try {
       process = await Process.start(
         shell,
         <String>['-c', command],
         workingDirectory: root,
-        environment: <String, String>{
-          'PWD': root,
-          'HOME': root,
-          'TERM': 'dumb',
-        },
-        includeParentEnvironment: true,
+        // A fixed environment instead of the app's own: inherited variables can
+        // point outside the workspace, and none of them are needed here.
+        environment: _shellEnvironment(root),
+        includeParentEnvironment: false,
       );
 
       final StringBuffer stdout = StringBuffer();
@@ -622,6 +634,106 @@ class SandboxTools {
     return null;
   }
 
+  /// The fixed environment a spawned shell gets.
+  ///
+  /// Deliberately minimal: inherited variables can name locations outside the
+  /// workspace, and nothing outside it is meant to be reachable. `PWD`, `HOME`
+  /// and `TMPDIR` are pinned inside the workspace so anything that leans on
+  /// them writes where the IDE looks.
+  static Map<String, String> _shellEnvironment(String root) => <String, String>{
+        'PATH': '/system/bin:/system/xbin:/sbin:/bin:/usr/bin:/usr/local/bin',
+        'PWD': root,
+        'HOME': root,
+        'TMPDIR': root,
+        'TERM': 'dumb',
+        'LANG': 'C',
+      };
+
+  /// System locations a command may read: the shell itself and the devices a
+  /// normal command needs. Nothing under the app's data directory is allowed.
+  static const List<String> _allowedSystemPaths = <String>[
+    '/system',
+    '/vendor',
+    '/apex',
+    '/sbin',
+    '/bin',
+    '/usr',
+    '/dev/null',
+    '/dev/stdin',
+    '/dev/stdout',
+    '/dev/stderr',
+    '/dev/urandom',
+    '/dev/random',
+    '/proc/self',
+  ];
+
+  /// The first token in [command] that addresses something outside [root].
+  ///
+  /// A guardrail, not a kernel boundary: it inspects literal paths in the
+  /// command, so a path the shell assembles at runtime is invisible to it. It
+  /// stops the realistic cases — `cd ..`, `cat /data/.../settings.json`,
+  /// `cat ../..` — and the offending token is returned so the model can correct
+  /// itself. Returns null when nothing obviously escapes.
+  static String? _outsideWorkspacePath(String command, String root) {
+    final String normalizedRoot = p.normalize(root);
+    // Split on whitespace and shell metacharacters, then strip surrounding
+    // quotes. A token is checked when it starts with '/', or when it contains a
+    // '..' path segment.
+    final Iterable<String> tokens = command
+        .split(RegExp(r'''[\s;|&<>()=]+'''))
+        .map(
+          (String token) => token.replaceAll('"', '').replaceAll("'", ''),
+        )
+        .where((String token) => token.isNotEmpty);
+    final RegExp traversal = RegExp(r'(^|/)\.\.(/|$)');
+    for (final String token in tokens) {
+      final String candidate;
+      if (token.startsWith('/')) {
+        candidate = p.normalize(token);
+      } else if (traversal.hasMatch(token)) {
+        return token;
+      } else {
+        continue;
+      }
+      if (candidate == normalizedRoot) {
+        continue;
+      }
+      if (p.isWithin(normalizedRoot, candidate)) {
+        continue;
+      }
+      final bool allowed = _allowedSystemPaths.any(
+        (String prefix) =>
+            candidate == prefix || candidate.startsWith('$prefix/'),
+      );
+      if (!allowed) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  /// The working directory the shell actually starts in, measured rather than
+  /// assumed: `Directory.current` of the app process is unrelated to it.
+  static Future<String> _shellCwd(String root) async {
+    final String? shell = _shellExecutable();
+    if (shell == null) {
+      return 'unavailable (no POSIX shell)';
+    }
+    try {
+      final ProcessResult result = await Process.run(
+        shell,
+        <String>['-c', 'pwd -P'],
+        workingDirectory: root,
+        environment: _shellEnvironment(root),
+        includeParentEnvironment: false,
+      ).timeout(const Duration(seconds: 5));
+      final String out = '${result.stdout}'.trim();
+      return out.isEmpty ? 'unavailable (exit ${result.exitCode})' : out;
+    } on Object catch (error) {
+      return 'unavailable ($error)';
+    }
+  }
+
   // ── diagnostics ───────────────────────────────────────────
 
   AgentTool _diagnosticsTool() => AgentTool(
@@ -663,7 +775,8 @@ class SandboxTools {
     final List<String> report = <String>[
       'Workspace diagnostics',
       'root: $root',
-      'cwd: ${Directory.current.path}',
+      'shell cwd: ${await _shellCwd(root)}',
+      'app process cwd (not used by any tool): ${Directory.current.path}',
     ];
     bool failed = false;
 
@@ -682,22 +795,32 @@ class SandboxTools {
     report.add('mount: $mount');
 
     if (probePath != null) {
-      try {
-        final String resolved = sandbox.resolvePath(probePath);
-        final File file = File(resolved);
-        final bool exists = await file.exists();
-        report.add('resolved "$probePath": $resolved');
-        report.add('  exists: ${exists ? 'yes' : 'no'}');
-        if (exists) {
-          final FileStat stat = await file.stat();
-          report.add('  size: ${stat.size} bytes');
-        } else if (await Directory(resolved).exists()) {
-          report.add('  (it is a directory)');
+      if (probePath == '.' || probePath == './') {
+        report.add('resolved ".": $root (the workspace root itself)');
+        report.add('  exists: ${rootExists ? 'yes' : 'no'}');
+      } else {
+        try {
+          final String resolved = sandbox.resolvePath(probePath);
+          final File file = File(resolved);
+          final bool exists = await file.exists();
+          report.add('resolved "$probePath": $resolved');
+          report.add('  exists: ${exists ? 'yes' : 'no'}');
+          if (exists) {
+            final FileStat stat = await file.stat();
+            report.add('  size: ${stat.size} bytes');
+          } else if (await Directory(resolved).exists()) {
+            report.add('  (it is a directory)');
+          }
+        } on SandboxViolation catch (error) {
+          // A path outside the sandbox is expected to be refused: that is the
+          // sandbox working, not a workspace problem.
+          report.add(
+            'resolve "$probePath": blocked by the sandbox '
+            '(${error.message})',
+          );
+        } on FileSystemException catch (error) {
+          report.add(failure('stat "$probePath"', error));
         }
-      } on SandboxViolation catch (error) {
-        report.add(failure('resolve "$probePath"', error));
-      } on FileSystemException catch (error) {
-        report.add(failure('stat "$probePath"', error));
       }
     }
 
@@ -716,7 +839,7 @@ class SandboxTools {
       final File probe = File(absoluteProbe);
       final bool exists = await probe.exists();
       final int size = exists ? await probe.length() : 0;
-        report.add('write: ok ($absoluteProbe)');
+      report.add('write: ok ($absoluteProbe)');
       report.add('exists after write: ${exists ? 'yes' : 'no'}');
       report.add('size: $size bytes');
       if (!exists || size == 0) {
@@ -756,6 +879,22 @@ class SandboxTools {
       } on FileSystemException catch (error) {
         report.add(failure('cleanup', error));
       }
+    }
+
+    // Self-check the shell guardrail: if an escape command is no longer
+    // refused, the workspace is genuinely open and that must show as a failure.
+    final String? escape = _outsideWorkspacePath(
+      'cat $root/../settings.json',
+      root,
+    );
+    report
+      ..add(
+        escape == null
+            ? 'bash confinement: FAILED — commands can leave the workspace'
+            : 'bash confinement: enforced (outside paths and ".." are refused)',
+      );
+    if (escape == null) {
+      failed = true;
     }
 
     report
