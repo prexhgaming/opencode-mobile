@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:opencode/models/ai_model.dart';
+import 'package:opencode/models/model_id.dart';
 import 'package:opencode/models/chat_message.dart';
 import 'package:opencode/models/project.dart';
 import 'package:opencode/models/project_branch.dart';
@@ -15,7 +15,7 @@ Project buildProject({
     name: name,
     createdAt: DateTime(2024, 1, 1),
     updatedAt: DateTime(2024, 1, 2),
-    modelId: AiModel.catalog.first.id,
+    modelId: defaultModelId,
     branches: branches,
     files: files,
   );
@@ -30,28 +30,25 @@ WorkspaceFile buildFile(String path, int size) {
 }
 
 void main() {
-  group('AiModel', () {
-    test('catalog ids are unique and expose a fallback', () {
-      final List<String> ids =
-          AiModel.catalog.map((AiModel model) => model.id).toList();
-      expect(ids, isNotEmpty);
-      expect(ids.toSet().length, ids.length);
-      expect(ids, contains(AiModel.fallbackId));
+  group('model ids', () {
+    test('the default is Big Pickle', () {
+      expect(defaultModelId, 'big-pickle');
+      expect(humanizeModelId(defaultModelId), 'Big Pickle');
     });
 
-    test('resolve keeps known ids and falls back for unknown input', () {
-      final AiModel known = AiModel.catalog.last;
-      expect(AiModel.resolve(known.id).id, known.id);
-      expect(AiModel.resolve(null).id, AiModel.resolve('nope').id);
-      expect(
-        AiModel.catalog.any((AiModel model) => model.id == AiModel.resolve('nope').id),
-        isTrue,
-      );
+    test('humanize strips the -free suffix and title-cases words', () {
+      expect(humanizeModelId('tidepool-alpha-free'), 'Tidepool Alpha');
+      expect(humanizeModelId('mimo-v2.6-flash-free'), 'Mimo V2.6 Flash');
+      expect(humanizeModelId('auto'), 'Auto');
+      expect(humanizeModelId('  '), 'Auto');
     });
 
-    test('labelFor mirrors resolve', () {
-      expect(AiModel.labelFor(AiModel.catalog.first.id), AiModel.catalog.first.label);
-      expect(AiModel.labelFor('nope'), AiModel.resolve('nope').label);
+    test('normalize replaces blank ids with the default', () {
+      expect(normalizeModelId(null), defaultModelId);
+      expect(normalizeModelId(''), defaultModelId);
+      expect(normalizeModelId('   '), defaultModelId);
+      expect(normalizeModelId('auto'), 'auto');
+      expect(normalizeModelId(' big-pickle '), 'big-pickle');
     });
   });
 
@@ -99,7 +96,7 @@ void main() {
       final Map<String, dynamic> json = project.toJson();
       expect(json['id'], 'demo');
       expect(json['name'], 'Demo');
-      expect(json['modelId'], AiModel.catalog.first.id);
+      expect(json['modelId'], defaultModelId);
       expect(json['createdAt'], isA<String>());
       expect(json.containsKey('files'), isFalse);
       expect(json.containsKey('rootPath'), isFalse);

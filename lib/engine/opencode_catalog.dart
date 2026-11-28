@@ -1,17 +1,24 @@
 /// Model catalog for the built-in engine, ported from zyn-api's
 /// `catalog/discovery.js` and `proxy/model-failover.js`.
 ///
-/// The list must come from the live catalog (`models.opencode.ai/api.json`)
-/// rather than a hard-coded table, because upstream retires models regularly. A
-/// cached copy keeps the app working offline, and the virtual `auto` model means
-/// a client can always ask for "whatever has quota left" even with no catalog at
+/// The list comes from the live catalog (`models.opencode.ai/api.json`) rather
+/// than a hard-coded table, because upstream retires models regularly. A cached
+/// copy keeps the app working offline, and the virtual `auto` model means a
+/// client can always ask for "whatever has quota left" even with no catalog at
 /// all — the router resolves it.
+///
+/// Model-id helpers live in `models/model_id.dart` and are re-exported here, so
+/// engine callers need only one import.
 library;
 
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:opencode/engine/opencode_fingerprint.dart';
+import 'package:opencode/models/model_id.dart';
+
+export 'package:opencode/models/model_id.dart'
+    show defaultModelId, humanizeModelId, normalizeModelId;
 
 /// Fetches the catalog document. Injected so tests need no network.
 typedef CatalogFetcher = Future<String> Function(Uri uri);
@@ -21,6 +28,27 @@ const String catalogUri = 'https://models.opencode.ai/api.json';
 
 /// Ids that mean "pick whichever free model still has quota".
 const Set<String> autoModelIds = <String>{'auto', 'free', 'auto-free', 'default'};
+
+/// Models that are free but do **not** carry a `-free` suffix.
+///
+/// `big-pickle` is the one the upstream advertises as its free flagship. An
+/// explicit list is unavoidable here: the id carries no hint, and guessing from
+/// cost alone would have admitted every zero-cost preview model.
+const Set<String> knownFreeModels = <String>{'big-pickle'};
+
+/// Whether an id is a *candidate* free model.
+///
+/// This is only the naming half of the check. [EngineCatalog.parse] also
+/// requires a zero cost, a non-deprecated status and tool support, because a
+/// `-free` id alone is not proof: upstream has shipped deprecated free models
+/// and paid models whose id ended in `-free`.
+bool looksFreeModelId(String id) {
+  final String lower = id.trim().toLowerCase();
+  if (lower.isEmpty) {
+    return false;
+  }
+  return knownFreeModels.contains(lower) || lower.endsWith('-free');
+}
 
 /// Advertised through `/v1/models`, appended last so a client that blindly picks
 /// the first entry keeps its previous model.
@@ -158,7 +186,11 @@ class EngineCatalog {
           _number(cost['output']) == 0;
       final bool deprecated = raw['status'] == 'deprecated';
       final bool usable = raw['tool_call'] != false;
-      if (!zeroCost || deprecated || !usable) {
+      // Four independent gates. The id gate is what keeps paid models out
+      // (`claude-*`, `gpt-*`, `gemini-*` are all zero-priced in some fields of
+      // the document but bill per token); the cost gate is what keeps a paid
+      // model out even if its id happens to end in `-free`.
+      if (!looksFreeModelId(id) || !zeroCost || deprecated || !usable) {
         continue;
       }
       // Responses-only models are excluded: the app speaks chat-completions, and
@@ -220,6 +252,13 @@ class EngineCatalog {
         }
         final Object? id = raw['id'];
         if (id is! String || id.isEmpty) {
+          continue;
+        }
+        // Re-validate on the way in from disk. A cache written by an older build
+        // (or hand-edited) is not trustworthy, and this is exactly how paid
+        // Claude models used to reappear in the free list: `parse` filtered them,
+        // `fromCacheJson` did not.
+        if (!looksFreeModelId(id)) {
           continue;
         }
         final Object? name = raw['name'];

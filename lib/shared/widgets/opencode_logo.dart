@@ -3,11 +3,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 
-/// The Opencode mark: a rounded square badge containing a `</>` glyph.
+/// The Opencode mark: a geometric "O" — a heavy ring cut open at 3 o'clock with
+/// a solid dot sitting in the gap.
+///
+/// It reads as OpenCode's iconic O while staying its own mark: the notch and dot
+/// are what make it distinct, and the ring is drawn as an arc rather than a
+/// circle so the opening is part of the shape instead of an overlay.
 ///
 /// Drawn with a [CustomPainter] instead of an image asset, which keeps the APK
-/// free of bitmaps and lets the mark stay razor sharp at every size (toolbar
-/// tile, splash screen, launcher icon preview).
+/// free of bitmaps and lets the mark stay sharp at every size (header tile,
+/// splash screen, launcher preview).
 class OpencodeLogo extends StatelessWidget {
   const OpencodeLogo({
     super.key,
@@ -22,16 +27,20 @@ class OpencodeLogo extends StatelessWidget {
   /// Width and height of the square badge.
   final double size;
 
+  /// Badge colour, and the ink colour when [showBackground] is false.
   final Color background;
 
+  /// Ring and dot colour when drawn on a badge.
   final Color foreground;
 
   /// Overrides the default corner radius (`size * 0.28`).
   final double? cornerRadius;
 
+  /// When false the mark is drawn without its rounded-square badge, as a plain
+  /// glyph in [background] — used on light headers where a badge would be noise.
   final bool showBackground;
 
-  /// When true the badge uses an orange gradient instead of a flat colour.
+  /// When true the badge uses an accent gradient instead of a flat colour.
   final bool showGradient;
 
   @override
@@ -78,14 +87,14 @@ class _OpencodeLogoPainter extends CustomPainter {
     if (showBackground) {
       final RRect badge = RRect.fromRectAndRadius(
         rect,
-        Radius.circular(cornerRadius ?? side * 0.28),
+        Radius.circular(cornerRadius ?? side * 0.26),
       );
       final Paint paint = Paint();
       if (showGradient) {
-        paint.shader = const LinearGradient(
+        paint.shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[AppColors.accent, AppColors.accentDark],
+          colors: <Color>[background, AppColors.accentDark],
         ).createShader(rect);
       } else {
         paint.color = background;
@@ -93,42 +102,40 @@ class _OpencodeLogoPainter extends CustomPainter {
       canvas.drawRRect(badge, paint);
     }
 
-    Offset point(double x, double y) =>
-        Offset(rect.left + side * x, rect.top + side * y);
+    // Without a badge the mark is monochrome: the caller passes the accent as
+    // `background`, so that is the ink.
+    final Color ink = showBackground ? foreground : background;
 
-    final Paint stroke = Paint()
-      ..color = foreground
+    final Offset center = rect.center;
+    final double ringRadius = side * 0.285;
+    final double strokeWidth = side * 0.155;
+
+    // A 3 o'clock gap, wide enough to hold the dot and to read at 20 px.
+    const double gapHalf = 0.30; // radians either side of the opening
+    const double openAt = 0; // 0 rad == 3 o'clock in Flutter's arc space
+
+    final Paint ring = Paint()
+      ..color = ink
       ..style = PaintingStyle.stroke
-      ..strokeWidth = side * 0.075
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.butt;
 
-    // Left chevron `<`
-    final Offset leftTop = point(0.37, 0.34);
-    final Offset leftMid = point(0.23, 0.50);
-    final Offset leftBottom = point(0.37, 0.66);
-    canvas.drawPath(
-      Path()
-        ..moveTo(leftTop.dx, leftTop.dy)
-        ..lineTo(leftMid.dx, leftMid.dy)
-        ..lineTo(leftBottom.dx, leftBottom.dy),
-      stroke,
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: ringRadius),
+      openAt + gapHalf,
+      (math.pi * 2) - (gapHalf * 2),
+      false,
+      ring,
     );
 
-    // Right chevron `>`
-    final Offset rightTop = point(0.63, 0.34);
-    final Offset rightMid = point(0.77, 0.50);
-    final Offset rightBottom = point(0.63, 0.66);
-    canvas.drawPath(
-      Path()
-        ..moveTo(rightTop.dx, rightTop.dy)
-        ..lineTo(rightMid.dx, rightMid.dy)
-        ..lineTo(rightBottom.dx, rightBottom.dy),
-      stroke,
+    // The dot fills the opening, so the gap looks intentional rather than a
+    // rendering mistake.
+    final Paint dot = Paint()..color = ink;
+    canvas.drawCircle(
+      center + Offset(ringRadius * 0.98, 0),
+      strokeWidth * 0.42,
+      dot,
     );
-
-    // Slash `/`
-    canvas.drawLine(point(0.57, 0.30), point(0.43, 0.70), stroke);
   }
 
   @override

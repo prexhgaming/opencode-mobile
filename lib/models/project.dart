@@ -1,5 +1,5 @@
 import 'package:opencode/core/utils/formatters.dart';
-import 'package:opencode/models/ai_model.dart';
+import 'package:opencode/models/model_id.dart';
 import 'package:opencode/models/project_branch.dart';
 import 'package:opencode/models/workspace_file.dart';
 
@@ -30,7 +30,7 @@ class Project {
 
   final DateTime updatedAt;
 
-  /// Id of the configured [AiModel] (see [AiModel.catalog]).
+  /// Id of the model this project talks to, e.g. `big-pickle` or `auto`.
   final String modelId;
 
   final List<ProjectBranch> branches;
@@ -68,7 +68,8 @@ class Project {
   /// A project with no files counts as *empty* (dashboard `Empty` tab).
   bool get isEmpty => files.isEmpty;
 
-  AiModel get model => AiModel.resolve(modelId);
+  /// Display name for [modelId], derived from the id itself.
+  String get modelLabel => humanizeModelId(modelId);
 
   ProjectBranch? get primaryBranch {
     for (final ProjectBranch branch in branches) {
@@ -143,7 +144,7 @@ class Project {
       createdAt: createdAt,
       updatedAt:
           DateTime.tryParse(json['updatedAt'] as String? ?? '') ?? createdAt,
-      modelId: json['modelId'] as String? ?? AiModel.fallbackId,
+      modelId: normalizeModelId(json['modelId'] as String?),
       branches: branches,
     );
   }

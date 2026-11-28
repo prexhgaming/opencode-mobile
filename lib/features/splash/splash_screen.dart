@@ -159,8 +159,8 @@ class _SplashScreenState extends State<SplashScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   SizedBox(
-                    width: 220,
-                    height: 220,
+                    width: 180,
+                    height: 180,
                     child: Stack(
                       alignment: Alignment.center,
                       children: <Widget>[
@@ -170,14 +170,14 @@ class _SplashScreenState extends State<SplashScreen>
                             scale: Tween<double>(begin: 0.6, end: 1.3)
                                 .animate(_glow),
                             child: Container(
-                              width: 200,
-                              height: 200,
+                              width: 160,
+                              height: 160,
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
                                 gradient: RadialGradient(
                                   colors: <Color>[
-                                    Color(0x59E4632C),
-                                    Color(0x00E4632C),
+                                    Color(0x33007AFF),
+                                    Color(0x00007AFF),
                                   ],
                                 ),
                               ),
@@ -190,7 +190,7 @@ class _SplashScreenState extends State<SplashScreen>
                             scale: _logoScale,
                             child: RotationTransition(
                               turns: _logoRotation,
-                              child: const OpencodeLogo(size: 104),
+                              child: const OpencodeLogo(size: 84),
                             ),
                           ),
                         ),
@@ -206,43 +206,43 @@ class _SplashScreenState extends State<SplashScreen>
                           const Text(
                             'Opencode',
                             style: TextStyle(
-                              fontSize: 30,
+                              fontSize: 24,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: -0.5,
-                              color: AppColors.codeText,
+                              letterSpacing: -0.4,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
                           Text(
                             'Isolated project workspaces',
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               letterSpacing: 0.2,
-                              color: AppColors.textMuted.withAlpha(0xEE),
+                              color: AppColors.textSecondary.withAlpha(0xEE),
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 44),
+                  const SizedBox(height: 32),
                   FadeTransition(
                     opacity: _footerFade,
                     child: Column(
                       children: <Widget>[
                         const SizedBox(
-                          width: 20,
-                          height: 20,
+                          width: 18,
+                          height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: AppColors.accent,
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Text(
                           'Preparing your workspace',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11.5,
                             color: AppColors.textMuted.withAlpha(0xCC),
                           ),
                         ),

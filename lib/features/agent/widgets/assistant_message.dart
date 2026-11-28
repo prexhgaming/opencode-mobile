@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
 
 /// Renders an assistant reply.
 ///
-/// Only two constructs are supported — fenced code blocks and `inline code` —
-/// because that is what the agent actually emits. A full Markdown package would
-/// be a large dependency for the benefit of a heading or two, so the parser
-/// below stays deliberately small and predictable.
+/// Prose goes through a real Markdown renderer (headings, lists, tables,
+/// blockquotes, links, emphasis), while fenced code keeps a dedicated widget so
+/// it can carry a language label and a copy button. Splitting on fences rather
+/// than configuring the renderer's `pre` builder keeps the code chrome fully
+/// under our control and avoids depending on the transitive `markdown` types.
 class AssistantMessage extends StatelessWidget {
   const AssistantMessage({super.key, required this.text});
 
@@ -18,16 +23,18 @@ class AssistantMessage extends StatelessWidget {
       MessageBody(text: text, style: AppText.body);
 }
 
-/// Shared text renderer, reused for replies, reasoning summaries and details.
+/// Shared renderer, reused for replies, reasoning summaries and details.
 class MessageBody extends StatelessWidget {
   const MessageBody({
     super.key,
     required this.text,
     this.style = AppText.body,
+    this.selectable = false,
   });
 
   final String text;
   final TextStyle style;
+  final bool selectable;
 
   @override
   Widget build(BuildContext context) {
@@ -43,39 +50,80 @@ class MessageBody extends StatelessWidget {
             padding: EdgeInsets.only(top: index == 0 ? 0 : AppSpacing.sm),
             child: blocks[index].isCode
                 ? _CodeBlock(block: blocks[index])
-                : _paragraph(blocks[index], style),
+                : _prose(context, blocks[index]),
           ),
       ],
     );
   }
 
-  Widget _paragraph(MessageBlock block, TextStyle base) {
-    final List<InlineSpan> spans = <InlineSpan>[];
-    final RegExp inline = RegExp(r'`([^`\n]+)`');
-    int cursor = 0;
-    for (final RegExpMatch match in inline.allMatches(block.text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: block.text.substring(cursor, match.start)));
-      }
-      spans.add(
-        TextSpan(
-          text: match.group(1),
-          style: AppText.mono.copyWith(
-            backgroundColor: AppColors.surfaceMuted,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      );
-      cursor = match.end;
-    }
-    if (cursor < block.text.length) {
-      spans.add(TextSpan(text: block.text.substring(cursor)));
-    }
-    return Text.rich(TextSpan(children: spans), style: base);
+  Widget _prose(BuildContext context, MessageBlock block) {
+    return MarkdownBody(
+      data: block.text,
+      selectable: selectable,
+      styleSheet: markdownStyleSheet(style),
+      onTapLink: (String text, String? href, String title) {
+        if (href != null && href.isNotEmpty) {
+          showLinkSheet(context, href);
+        }
+      },
+    );
   }
 }
 
-/// A fenced code block, scrollable horizontally so long lines stay readable.
+/// The Markdown style sheet, derived from [base] so callers keep their text
+/// size and colour while every block element stays consistent.
+MarkdownStyleSheet markdownStyleSheet(TextStyle base) {
+  return MarkdownStyleSheet(
+    p: base,
+    a: base.copyWith(
+      color: AppColors.accent,
+      decoration: TextDecoration.underline,
+      decorationColor: AppColors.accent.withAlpha(90),
+    ),
+    em: base.copyWith(fontStyle: FontStyle.italic),
+    strong: base.copyWith(fontWeight: FontWeight.w700),
+    del: base.copyWith(decoration: TextDecoration.lineThrough),
+    code: AppText.mono.copyWith(
+      fontSize: 12,
+      backgroundColor: AppColors.codeSurface,
+      color: AppColors.codeText,
+    ),
+    blockSpacing: AppSpacing.sm,
+    h1: base.copyWith(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3),
+    h2: base.copyWith(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
+    h3: base.copyWith(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.3),
+    h4: base.copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3),
+    h5: base.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+    h6: base.copyWith(fontSize: 12.5, fontWeight: FontWeight.w700),
+    listBullet: base,
+    listIndent: 18,
+    listBulletPadding: const EdgeInsets.only(right: AppSpacing.xs),
+    blockquote: base.copyWith(color: AppColors.textSecondary),
+    blockquoteDecoration: const BoxDecoration(
+      color: AppColors.surfaceMuted,
+      border: Border(
+        left: BorderSide(color: AppColors.accent, width: 3),
+      ),
+    ),
+    blockquotePadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.sm,
+    ),
+    horizontalRuleDecoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: AppColors.border)),
+    ),
+    tableHead: base.copyWith(fontWeight: FontWeight.w700),
+    tableBody: base,
+    tableBorder: TableBorder.all(color: AppColors.border),
+    tableCellsPadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: 6,
+    ),
+    tableColumnWidth: const IntrinsicColumnWidth(),
+  );
+}
+
+/// A fenced code block: light surface, language label, copy button.
 class _CodeBlock extends StatelessWidget {
   const _CodeBlock({required this.block});
 
@@ -86,36 +134,166 @@ class _CodeBlock extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(AppRadii.sm),
-        border: Border.all(color: AppColors.border),
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
+        color: AppColors.codeSurface,
+        borderRadius: AppRadii.smAll,
+        border: Border.all(color: AppColors.codeBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (block.language.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: Text(
-                block.language.toUpperCase(),
-                style: AppText.sectionLabel,
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              4,
+              AppSpacing.xs,
+              0,
             ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    block.language.isEmpty
+                        ? 'CODE'
+                        : block.language.toUpperCase(),
+                    style: AppText.sectionLabel.copyWith(
+                      fontSize: 10,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ),
+                _CopyButton(text: block.text),
+              ],
+            ),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Text(
-              block.text,
-              style: AppText.mono.copyWith(color: AppColors.textPrimary),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.sm,
             ),
+            child: Text(block.text, style: AppText.mono),
           ),
         ],
       ),
     );
   }
+}
+
+/// Copies the block and confirms inline, so no snackbar covers the transcript.
+class _CopyButton extends StatefulWidget {
+  const _CopyButton({required this.text});
+
+  final String text;
+
+  @override
+  State<_CopyButton> createState() => _CopyButtonState();
+}
+
+class _CopyButtonState extends State<_CopyButton> {
+  bool _copied = false;
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.text));
+    if (!mounted) {
+      return;
+    }
+    setState(() => _copied = true);
+    _reset?.cancel();
+    _reset = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) {
+        setState(() => _copied = false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: _copy,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 30),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        foregroundColor: _copied ? AppColors.success : AppColors.textSecondary,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      icon: Icon(
+        _copied ? Icons.check_rounded : Icons.copy_rounded,
+        size: 14,
+      ),
+      label: Text(
+        _copied ? 'Copied' : 'Copy',
+        style: AppText.caption.copyWith(
+          fontWeight: FontWeight.w600,
+          color: _copied ? AppColors.success : AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens a link's URL in a sheet with a copy action.
+///
+/// Deliberately no `url_launcher`: it would add a plugin and platform config for
+/// a rare action, and a coding assistant's links are usually something the user
+/// wants to copy into a terminal rather than open in a browser.
+Future<void> showLinkSheet(BuildContext context, String href) {
+  return showModalBottomSheet<void>(
+    context: context,
+    builder: (BuildContext context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('Link', style: AppText.sectionLabel),
+            const SizedBox(height: AppSpacing.sm),
+            SelectableText(
+              href,
+              style: AppText.body.copyWith(color: AppColors.accent),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: href));
+                  if (context.mounted) {
+                    Navigator.of(context).pop();
+                  }
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: AppColors.textOnAccent,
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadii.smAll,
+                  ),
+                ),
+                icon: const Icon(Icons.copy_rounded, size: 16),
+                label: const Text('Copy link'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// One parsed piece of a message: either prose or a code block.

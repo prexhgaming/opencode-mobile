@@ -2,32 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
 import 'package:opencode/features/agent/project_chat_screen.dart';
-import 'package:opencode/features/dashboard/widgets/dashboard_toolbar.dart';
-import 'package:opencode/features/dashboard/widgets/empty_projects_view.dart';
-import 'package:opencode/features/dashboard/widgets/project_card.dart';
-import 'package:opencode/features/dashboard/widgets/project_filter_tabs.dart';
-import 'package:opencode/features/dashboard/widgets/project_section_header.dart';
+import 'package:opencode/features/dashboard/widgets/empty_state.dart';
+import 'package:opencode/features/dashboard/widgets/filter_chips.dart';
+import 'package:opencode/features/dashboard/widgets/home_header.dart';
+import 'package:opencode/features/dashboard/widgets/project_row.dart';
 import 'package:opencode/features/ide/ide_screen.dart';
 import 'package:opencode/features/projects/create_project_dialog.dart';
-import 'package:opencode/features/settings/ai_model_picker.dart';
 import 'package:opencode/features/settings/settings_screen.dart';
 import 'package:opencode/models/project.dart';
 import 'package:opencode/shared/widgets/app_button.dart';
-import 'package:opencode/shared/widgets/app_card.dart';
 import 'package:opencode/state/project_provider.dart';
-import 'package:opencode/state/settings_provider.dart';
 import 'package:provider/provider.dart';
 
-/// Main project dashboard.
+/// Main project list.
 ///
 /// The list is empty on first launch by design — projects only ever come from
-/// the user creating one.
+/// the user creating one. Layout is a single column of dense rows: the previous
+/// dashboard spent a third of the viewport on a toolbar, stat blocks and a
+/// full-width button before the first project appeared.
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final ProjectProvider projects = context.watch<ProjectProvider>();
+    final bool firstLoad = projects.isLoading && projects.projects.isEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -35,58 +34,27 @@ class DashboardScreen extends StatelessWidget {
         bottom: false,
         child: Column(
           children: <Widget>[
-            DashboardToolbar(
-              onSettingsTap: () => Navigator.of(context).push(
+            HomeHeader(
+              summary: _summary(projects),
+              onNewProject: () => _createProject(context),
+              onSettings: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (BuildContext context) => const SettingsScreen(),
                 ),
               ),
+            ),
+            FilterChips(
+              selected: projects.filter,
+              allCount: projects.totalCount,
+              emptyCount: projects.emptyCount,
+              onChanged: projects.setFilter,
             ),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.accent,
                 backgroundColor: AppColors.surface,
                 onRefresh: projects.load,
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: <Widget>[
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                        AppSpacing.lg,
-                        AppSpacing.lg,
-                      ),
-                      sliver: SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            ProjectSectionHeader(
-                              totalCount: projects.totalCount,
-                              onNewProject: () => _createProject(context),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            ProjectFilterTabs(
-                              selected: projects.filter == ProjectFilter.empty
-                                  ? 1
-                                  : 0,
-                              allCount: projects.countFor(ProjectFilter.all),
-                              emptyCount:
-                                  projects.countFor(ProjectFilter.empty),
-                              onChanged: (int index) => projects.setFilter(
-                                index == 1
-                                    ? ProjectFilter.empty
-                                    : ProjectFilter.all,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    ..._contentSlivers(context, projects),
-                    const SliverToBoxAdapter(child: SizedBox(height: 32)),
-                  ],
-                ),
+                child: _list(context, projects, firstLoad),
               ),
             ),
           ],
@@ -95,107 +63,90 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _contentSlivers(
+  String _summary(ProjectProvider projects) {
+    final int total = projects.totalCount;
+    if (total == 0) {
+      return 'No projects yet';
+    }
+    final String noun = total == 1 ? 'project' : 'projects';
+    final int empty = projects.emptyCount;
+    return empty == 0 ? '$total $noun' : '$total $noun · $empty empty';
+  }
+
+  Widget _list(
     BuildContext context,
     ProjectProvider projects,
+    bool firstLoad,
   ) {
-    if (projects.isLoading && projects.projects.isEmpty) {
-      return <Widget>[
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.only(top: AppSpacing.xxxl),
-            child: Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.accent,
-                ),
+    if (firstLoad) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const <Widget>[
+          SizedBox(height: 96),
+          Center(
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.accent,
               ),
             ),
           ),
-        ),
-      ];
+        ],
+      );
     }
 
     final String? error = projects.errorMessage;
     if (error != null) {
-      return <Widget>[
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          sliver: SliverToBoxAdapter(
-            child: AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        size: 20,
-                        color: AppColors.danger,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        'Workspace unavailable',
-                        style: AppText.cardTitle.copyWith(fontSize: 15),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(error, style: AppText.bodySecondary),
-                  const SizedBox(height: AppSpacing.lg),
-                  AppButton(
-                    label: 'Retry',
-                    icon: Icons.refresh_rounded,
-                    variant: AppButtonVariant.secondary,
-                    onPressed: projects.load,
-                  ),
-                ],
-              ),
-            ),
-          ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.xxxl,
         ),
-      ];
+        children: <Widget>[
+          _ErrorCard(error: error, onRetry: projects.load),
+        ],
+      );
     }
 
     final List<Project> visible = projects.visibleProjects;
     if (visible.isEmpty) {
-      return <Widget>[
-        SliverToBoxAdapter(
-          child: EmptyProjectsView(
-            emptyTabSelected: projects.filter == ProjectFilter.empty,
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: <Widget>[
+          EmptyState(
+            emptyFilter: projects.filter == ProjectFilter.empty,
             onNewProject: () => _createProject(context),
           ),
-        ),
-      ];
+        ],
+      );
     }
 
-    return <Widget>[
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (BuildContext context, int index) {
-              final Project project = visible[index];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: ProjectCard(
-                  project: project,
-                  onOpenChat: () => _openChat(context, project),
-                  onOpenIde: () => _openIde(context, project),
-                  onTap: () => _openChat(context, project),
-                  onAction: (ProjectCardAction action) =>
-                      _handleAction(context, project, action),
-                ),
-              );
-            },
-            childCount: visible.length,
-          ),
-        ),
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.xxxl,
       ),
-    ];
+      itemCount: visible.length,
+      separatorBuilder: (BuildContext context, int index) =>
+          const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (BuildContext context, int index) {
+        final Project project = visible[index];
+        return ProjectRow(
+          project: project,
+          onTap: () => _openChat(context, project),
+          onAction: (ProjectRowAction action) =>
+              _handleAction(context, project, action),
+        );
+      },
+    );
   }
 
   // --- Actions -------------------------------------------------------------
@@ -218,23 +169,20 @@ class DashboardScreen extends StatelessWidget {
   Future<void> _handleAction(
     BuildContext context,
     Project project,
-    ProjectCardAction action,
+    ProjectRowAction action,
   ) async {
     switch (action) {
-      case ProjectCardAction.rename:
+      case ProjectRowAction.openIde:
+        _openIde(context, project);
+      case ProjectRowAction.rename:
         await _renameProject(context, project);
-      case ProjectCardAction.changeModel:
-        await _changeModel(context, project);
-      case ProjectCardAction.reload:
-        await context.read<ProjectProvider>().refreshProject(project.id);
-      case ProjectCardAction.remove:
+      case ProjectRowAction.delete:
         await _deleteProject(context, project);
     }
   }
 
   Future<void> _createProject(BuildContext context) async {
     final ProjectProvider provider = context.read<ProjectProvider>();
-    final SettingsProvider settings = context.read<SettingsProvider>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
 
     final String? name = await CreateProjectDialog.show(
@@ -248,13 +196,10 @@ class DashboardScreen extends StatelessWidget {
     }
 
     try {
-      final Project created = await provider.createProject(
-        name: name,
-        modelId: settings.defaultModelId,
-      );
-      messenger.showSnackBar(
-        _snack('Created isolated workspace "${created.name}"'),
-      );
+      // No model argument: the repository defaults to `big-pickle`, so every new
+      // project starts on the free flagship without a picker.
+      final Project created = await provider.createProject(name: name);
+      messenger.showSnackBar(_snack('Created "${created.name}"'));
     } catch (error) {
       messenger.showSnackBar(_snack('Could not create project: $error'));
     }
@@ -284,29 +229,6 @@ class DashboardScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _changeModel(BuildContext context, Project project) async {
-    final ProjectProvider provider = context.read<ProjectProvider>();
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-
-    final String? modelId = await AiModelPicker.show(
-      context,
-      title: 'AI model for ${project.name}',
-      selectedId: project.modelId,
-    );
-    if (modelId == null || modelId == project.modelId) {
-      return;
-    }
-
-    try {
-      await provider.setProjectModel(project.id, modelId);
-      messenger.showSnackBar(
-        _snack('${project.name} now uses ${AiModelPicker.labelFor(modelId)}'),
-      );
-    } catch (error) {
-      messenger.showSnackBar(_snack('Could not update the model: $error'));
-    }
-  }
-
   Future<void> _deleteProject(BuildContext context, Project project) async {
     final ProjectProvider provider = context.read<ProjectProvider>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
@@ -316,40 +238,42 @@ class DashboardScreen extends StatelessWidget {
       builder: (BuildContext dialogContext) => Dialog(
         backgroundColor: AppColors.surface,
         insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.xlAll),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
                 'Delete project?',
-                style: AppText.cardTitle.copyWith(fontSize: 17),
+                style: AppText.cardTitle.copyWith(fontSize: 15),
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'The sandbox "${project.name}" (${project.fileSummary}, '
-                '${project.sizeLabel}) and its chat history will be removed. '
-                'Other projects are not affected.',
+                '"${project.name}" (${project.fileSummary}, ${project.sizeLabel}) '
+                'and its chat history will be removed. Other projects are not '
+                'affected.',
                 style: AppText.bodySecondary,
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.lg),
               Row(
                 children: <Widget>[
                   Expanded(
                     child: AppButton(
                       label: 'Cancel',
                       variant: AppButtonVariant.ghost,
+                      size: AppButtonSize.small,
                       onPressed: () => Navigator.of(dialogContext).pop(false),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: AppButton(
                       label: 'Delete',
                       icon: Icons.delete_outline_rounded,
                       variant: AppButtonVariant.danger,
+                      size: AppButtonSize.small,
                       onPressed: () => Navigator.of(dialogContext).pop(true),
                     ),
                   ),
@@ -374,13 +298,59 @@ class DashboardScreen extends StatelessWidget {
   }
 
   SnackBar _snack(String message) => SnackBar(
-        content: Text(message, style: AppText.bodySecondary.copyWith(
-          color: AppColors.codeText,
-        )),
-        backgroundColor: AppColors.textPrimary,
+        content: Text(message),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(AppSpacing.md),
         duration: const Duration(milliseconds: 2200),
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.smAll),
+      );
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.error, required this.onRetry});
+
+  final String error;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.dangerSoft,
+          borderRadius: AppRadii.smAll,
+          border: Border.all(color: AppColors.danger.withAlpha(0x33)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 17,
+                  color: AppColors.danger,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  'Workspace unavailable',
+                  style: AppText.cardTitle.copyWith(
+                    fontSize: 13,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(error, style: AppText.bodySecondary),
+            const SizedBox(height: AppSpacing.sm),
+            AppButton(
+              label: 'Retry',
+              icon: Icons.refresh_rounded,
+              variant: AppButtonVariant.secondary,
+              size: AppButtonSize.small,
+              onPressed: onRetry,
+            ),
+          ],
+        ),
       );
 }

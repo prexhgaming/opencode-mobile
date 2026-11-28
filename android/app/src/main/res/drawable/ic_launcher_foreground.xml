@@ -1,31 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opencode mark: the "</>" glyph, kept inside the 72dp adaptive-icon safe zone. -->
+<!-- Opencode mark: the geometric "O" (ring cut open at 3 o'clock with a dot in
+     the opening), kept inside the 72dp adaptive-icon safe zone. Mirrors
+     lib/shared/widgets/opencode_logo.dart — keep the geometry in sync. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- "<" -->
+    <!-- Ring, open between +0.30 rad and -0.30 rad around 3 o'clock. -->
     <path
-        android:pathData="M42,42 L30,54 L42,66"
+        android:pathData="M83.41,63.10 A30.78,30.78 0 1 1 83.41,44.90"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:strokeWidth="16.74"
+        android:strokeLineCap="butt" />
 
-    <!-- "/" -->
+    <!-- Dot filling the opening. -->
     <path
-        android:pathData="M61,38 L47,70"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
-
-    <!-- ">" -->
-    <path
-        android:pathData="M66,42 L78,54 L66,66"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M77.13,54 a7.03,7.03 0 1,0 14.06,0 a7.03,7.03 0 1,0 -14.06,0 Z"
+        android:fillColor="#FFFFFF" />
 </vector>

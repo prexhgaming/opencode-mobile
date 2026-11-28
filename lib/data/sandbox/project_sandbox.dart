@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:opencode/data/local/json_store.dart';
 import 'package:opencode/models/agent_event.dart';
-import 'package:opencode/models/ai_model.dart';
+import 'package:opencode/models/model_id.dart';
 import 'package:opencode/models/chat_message.dart';
 import 'package:opencode/models/project.dart';
 import 'package:opencode/models/project_branch.dart';
@@ -170,7 +170,7 @@ class ProjectSandbox {
             name: id,
             createdAt: DateTime.now(),
             updatedAt: DateTime.now(),
-            modelId: AiModel.fallbackId,
+            modelId: defaultModelId,
           )
         : Project.fromJson(<String, dynamic>{
             ...json,

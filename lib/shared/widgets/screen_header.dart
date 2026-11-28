@@ -25,7 +25,7 @@ class ScreenHeader extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onBack;
 
-  /// Control size shared with [DashboardToolbar].
+  /// Control size shared with the home header.
   static const double controlSize = 38;
 
   @override

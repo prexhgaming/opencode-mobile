@@ -228,9 +228,15 @@ class EngineServer {
       inCooldown: _inCooldown,
     );
     if (attempts.isEmpty && freeModels.isEmpty) {
-      // No catalog yet (offline first run): still try what the caller asked for
-      // rather than refusing a request we could have served.
-      attempts = <String>[requestedModel];
+      // No catalog yet (offline first run). Honour the caller's model only when
+      // its id is free-shaped: a stale saved id such as `claude-sonnet-4` would
+      // bill or 401, so anything else becomes `auto` and the upstream default
+      // applies.
+      attempts = <String>[
+        isAutoModel(requestedModel) || looksFreeModelId(requestedModel)
+            ? requestedModel
+            : 'auto',
+      ];
     }
     if (attempts.isEmpty && !allowFallback) {
       attempts = <String>[requestedModel];

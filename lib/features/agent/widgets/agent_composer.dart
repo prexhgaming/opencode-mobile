@@ -103,18 +103,18 @@ class _AgentComposerState extends State<AgentComposer> {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.xl),
+        borderRadius: BorderRadius.circular(AppRadii.lg),
         border: Border.all(
           color: _focused ? AppColors.accent : AppColors.border,
           width: _focused ? 1.4 : 1,
         ),
-        boxShadow: AppShadows.card,
+        boxShadow: AppShadows.subtle,
       ),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.sm,
+        AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.xs,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -136,16 +136,16 @@ class _AgentComposerState extends State<AgentComposer> {
               border: InputBorder.none,
               isCollapsed: true,
               contentPadding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.sm,
+                vertical: AppSpacing.xs,
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
           Row(
             children: <Widget>[
               _IconCircle(
                 icon: Icons.add_rounded,
-                size: 42,
+                size: 32,
                 onTap: widget.enabled ? _insertContext : null,
                 tooltip: 'Add workspace file as context',
               ),
@@ -206,7 +206,7 @@ class _IconCircle extends StatelessWidget {
           ),
           child: Icon(
             icon,
-            size: 20,
+            size: 18,
             color: enabled ? AppColors.textSecondary : AppColors.textMuted,
           ),
         ),
@@ -245,12 +245,12 @@ class _SendButton extends StatelessWidget {
         onTap: stop ? onStop : (canSend ? onSend : null),
         customBorder: const CircleBorder(),
         child: Container(
-          width: 44,
-          height: 44,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(color: background, shape: BoxShape.circle),
           child: Icon(
             stop ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-            size: stop ? 22 : 20,
+            size: stop ? 18 : 18,
             color: foreground,
           ),
         ),
@@ -273,8 +273,8 @@ class _ModelChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadii.pill),
       child: Container(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
+          horizontal: AppSpacing.sm,
+          vertical: 5,
         ),
         decoration: BoxDecoration(
           color: AppColors.surfaceMuted,

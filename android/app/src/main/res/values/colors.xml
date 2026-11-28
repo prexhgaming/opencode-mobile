@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Warm dark splash, matching the Flutter splash screen. -->
-    <color name="opencode_splash_background">#1C1917</color>
+    <!-- Light launch background, matching the Flutter splash. The app has no
+         dark screens, so a dark window here would flash black on every start. -->
+    <color name="opencode_splash_background">#FAF6F0</color>
     <!-- Warm light app background, used once the engine is running. -->
     <color name="opencode_app_background">#FAF6F0</color>
-    <!-- Adaptive launcher icon background. -->
-    <color name="ic_launcher_background">#E4632C</color>
+    <!-- Adaptive launcher icon background (OpenCode blue). -->
+    <color name="ic_launcher_background">#007AFF</color>
 </resources>

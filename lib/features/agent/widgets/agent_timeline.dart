@@ -32,15 +32,18 @@ class AgentTimeline extends StatelessWidget {
       controller: controller,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.md,
+        AppSpacing.sm,
         AppSpacing.lg,
-        AppSpacing.xl,
+        AppSpacing.lg,
       ),
       itemCount: events.length,
       itemBuilder: (BuildContext context, int index) {
         final AgentEvent event = events[index];
         return Padding(
-          padding: _spacingFor(event.kind),
+          padding: _spacingFor(
+            event.kind,
+            previous: index == 0 ? null : events[index - 1].kind,
+          ),
           child: _EventView(
             event: event,
             onApprovePlan: onApprovePlan,
@@ -50,24 +53,28 @@ class AgentTimeline extends StatelessWidget {
     );
   }
 
-  /// Activity rows sit close together; prose gets room to breathe. This is what
-  /// makes a long run readable instead of one flat list.
-  static EdgeInsets _spacingFor(AgentEventKind kind) {
+  /// Activity rows sit almost flush against each other (2 px), because a long
+  /// run is a sequence of steps, not a list of paragraphs. Only prose and turn
+  /// boundaries get breathing room — that contrast is what makes the transcript
+  /// scannable.
+  static EdgeInsets _spacingFor(AgentEventKind kind, {AgentEventKind? previous}) {
     switch (kind) {
       case AgentEventKind.user:
-        return const EdgeInsets.only(bottom: AppSpacing.lg);
+        return const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm);
       case AgentEventKind.assistant:
-        return const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.lg);
-      case AgentEventKind.reasoning:
-        return const EdgeInsets.only(bottom: AppSpacing.md);
-      case AgentEventKind.tool:
         return const EdgeInsets.only(bottom: AppSpacing.sm);
+      case AgentEventKind.reasoning:
+        return const EdgeInsets.only(bottom: AppSpacing.xs);
+      case AgentEventKind.tool:
+        // The first tool after prose needs a little air; the rest stay tight.
+        final bool afterProse = previous != AgentEventKind.tool;
+        return EdgeInsets.only(top: afterProse ? AppSpacing.xs : 0);
       case AgentEventKind.plan:
-        return const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.md);
+        return const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.sm);
       case AgentEventKind.completed:
-        return const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.sm);
+        return const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.md);
       case AgentEventKind.error:
-        return const EdgeInsets.only(bottom: AppSpacing.lg);
+        return const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.md);
     }
   }
 }
@@ -104,7 +111,11 @@ class _EventView extends StatelessWidget {
   }
 }
 
-/// The prompt the user typed, visually set apart from the agent's activity.
+/// The prompt the user typed, as a right-aligned bubble.
+///
+/// Right alignment plus a tinted surface is what separates "me" from "the
+/// agent" at a glance; the assistant deliberately has no bubble so its code
+/// blocks can use the full width.
 class _UserPrompt extends StatelessWidget {
   const _UserPrompt({required this.text});
 
@@ -112,18 +123,30 @@ class _UserPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.border),
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.84,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.accentSoft,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(AppRadii.md),
+              topRight: Radius.circular(AppRadii.md),
+              bottomLeft: Radius.circular(AppRadii.md),
+              bottomRight: Radius.circular(AppRadii.xs),
+            ),
+            border: Border.all(color: AppColors.accent.withAlpha(28)),
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Text(text, style: AppText.body),
+        ),
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      child: Text(text, style: AppText.body),
     );
   }
 }
@@ -175,16 +198,19 @@ class _ErrorNotice extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.dangerSoft,
-        borderRadius: BorderRadius.circular(AppRadii.md),
+        borderRadius: AppRadii.smAll,
         border: Border.all(color: AppColors.danger.withAlpha(60)),
       ),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Icon(
             Icons.error_outline_rounded,
-            size: 18,
+            size: 16,
             color: AppColors.danger,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -198,7 +224,7 @@ class _ErrorNotice extends StatelessWidget {
                 ),
                 if (event.detail != null && event.detail!.trim().isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    padding: const EdgeInsets.only(top: AppSpacing.xxs),
                     child: Text(
                       event.detail!,
                       style: AppText.caption,

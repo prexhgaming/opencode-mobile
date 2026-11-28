@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:opencode/core/utils/formatters.dart';
 import 'package:opencode/data/sandbox/project_sandbox.dart';
 import 'package:opencode/models/agent_event.dart';
-import 'package:opencode/models/ai_model.dart';
+import 'package:opencode/models/model_id.dart';
 import 'package:opencode/models/chat_message.dart';
 import 'package:opencode/models/project.dart';
 import 'package:opencode/models/project_branch.dart';
@@ -101,7 +101,7 @@ class ProjectRepository {
       name: trimmed,
       createdAt: now,
       updatedAt: now,
-      modelId: AiModel.resolve(modelId).id,
+      modelId: normalizeModelId(modelId),
       branches: <ProjectBranch>[ProjectBranch.primary(createdAt: now)],
       rootPath: sandbox.rootPath,
     );
@@ -149,7 +149,7 @@ class ProjectRepository {
     final ProjectSandbox sandbox = sandboxFor(projectId);
     final Project project = await sandbox.readProject();
     final Project updated = project.copyWith(
-      modelId: AiModel.resolve(modelId).id,
+      modelId: normalizeModelId(modelId),
       updatedAt: DateTime.now(),
     );
     await sandbox.writeProject(updated);

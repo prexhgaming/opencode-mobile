@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:opencode/data/local/json_store.dart';
-import 'package:opencode/models/ai_model.dart';
 
 /// App-level preferences (`<appDocs>/settings.json`).
 ///
@@ -27,8 +26,7 @@ class SettingsProvider extends ChangeNotifier {
   /// of free model to the router instead of pinning one model.
   static const String autoModelId = 'auto';
 
-  String _defaultModelId = AiModel.fallbackId;
-  bool _reducedMotion = false;
+  String _reducedMotion = false;
   bool _isReady = false;
   bool _disposed = false;
 
@@ -38,11 +36,6 @@ class SettingsProvider extends ChangeNotifier {
   String? _engineProjectId;
 
   bool get isReady => _isReady;
-
-  /// Model pre-selected for newly created projects (local catalogue).
-  String get defaultModelId => _defaultModelId;
-
-  AiModel get defaultModel => AiModel.resolve(_defaultModelId);
 
   /// Disables the splash entrance animation (accessibility).
   bool get reducedMotion => _reducedMotion;
@@ -114,7 +107,6 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> load() async {
     final Map<String, dynamic>? data = await _store.readObject();
     if (data != null) {
-      _defaultModelId = AiModel.resolve(data['defaultModelId'] as String?).id;
       final Object? motion = data['reducedMotion'];
       _reducedMotion = motion is bool && motion;
       _apiBaseUrl = normalizeBaseUrl(
@@ -133,12 +125,6 @@ class SettingsProvider extends ChangeNotifier {
     }
     _isReady = true;
     _safeNotify();
-  }
-
-  Future<void> setDefaultModel(String modelId) async {
-    _defaultModelId = AiModel.resolve(modelId).id;
-    _safeNotify();
-    await _persist();
   }
 
   Future<void> setReducedMotion(bool value) async {
@@ -173,7 +159,6 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   Future<void> _persist() => _store.writeObject(<String, dynamic>{
-        'defaultModelId': _defaultModelId,
         'reducedMotion': _reducedMotion,
         'apiBaseUrl': _apiBaseUrl,
         'apiKey': _apiKey,

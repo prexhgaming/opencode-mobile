@@ -35,11 +35,11 @@ class _ToolActivityRowState extends State<ToolActivityRow> {
           onTap: hasDetail ? () => setState(() => _expanded = !_expanded) : null,
           borderRadius: BorderRadius.circular(AppRadii.sm),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
             child: Row(
               children: <Widget>[
                 _Leading(kind: event.toolKind, target: event.toolTarget ?? ''),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(child: _title(event)),
                 if (event.addedLines > 0)
                   _DeltaChip(
@@ -82,17 +82,17 @@ class _ToolActivityRowState extends State<ToolActivityRow> {
         if (_expanded && hasDetail)
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+            margin: const EdgeInsets.only(bottom: AppSpacing.xxs, left: 26),
             decoration: BoxDecoration(
               color: AppColors.surfaceMuted,
-              borderRadius: BorderRadius.circular(AppRadii.sm),
+              borderRadius: AppRadii.xsAll,
               border: Border.all(color: AppColors.border),
             ),
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             child: Text(
               detail,
-              style: AppText.mono.copyWith(color: AppColors.textPrimary),
-              maxLines: 24,
+              style: AppText.mono.copyWith(fontSize: 11.5, color: AppColors.textPrimary),
+              maxLines: 20,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -103,17 +103,25 @@ class _ToolActivityRowState extends State<ToolActivityRow> {
   /// `Terminal:` keeps its command in monospace; file tools show the path.
   Widget _title(AgentEvent event) {
     final String target = event.toolTarget ?? '';
+    final TextStyle label = AppText.bodySecondary.copyWith(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    );
     if (event.toolKind == ToolKind.terminal) {
       return Text.rich(
         TextSpan(
           children: <InlineSpan>[
             TextSpan(
               text: 'Terminal: ',
-              style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+              style: label,
             ),
             TextSpan(
               text: target,
-              style: AppText.mono.copyWith(color: AppColors.textSecondary),
+              style: AppText.mono.copyWith(
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+              ),
             ),
           ],
         ),
@@ -126,14 +134,14 @@ class _ToolActivityRowState extends State<ToolActivityRow> {
     return Text.rich(
       TextSpan(
         children: <InlineSpan>[
-          TextSpan(
-            text: target,
-            style: AppText.body.copyWith(fontWeight: FontWeight.w600),
-          ),
+          TextSpan(text: target, style: label),
           if (verb.isNotEmpty)
             TextSpan(
               text: verb,
-              style: AppText.body.copyWith(color: AppColors.textSecondary),
+              style: label.copyWith(
+                fontWeight: FontWeight.w400,
+                color: AppColors.textMuted,
+              ),
             ),
         ],
       ),
@@ -209,8 +217,8 @@ class _Boxed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 20,
-      height: 20,
+      width: 18,
+      height: 18,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: AppColors.surfaceMuted,
@@ -261,29 +269,29 @@ class _StatusMark extends StatelessWidget {
     switch (status) {
       case AgentEventStatus.running:
         return const SizedBox(
-          width: 16,
-          height: 16,
+          width: 14,
+          height: 14,
           child: CircularProgressIndicator(
-            strokeWidth: 1.8,
+            strokeWidth: 1.6,
             color: AppColors.textMuted,
           ),
         );
       case AgentEventStatus.success:
         return const Icon(
           Icons.check_circle_rounded,
-          size: 18,
+          size: 16,
           color: AppColors.success,
         );
       case AgentEventStatus.failed:
         return const Icon(
           Icons.error_rounded,
-          size: 18,
+          size: 16,
           color: AppColors.danger,
         );
       case AgentEventStatus.waiting:
         return const Icon(
           Icons.pending_rounded,
-          size: 18,
+          size: 16,
           color: AppColors.accent,
         );
     }

@@ -14,7 +14,6 @@ import 'package:opencode/models/project.dart';
 import 'package:opencode/models/workspace_file.dart';
 import 'package:opencode/services/agent_engine.dart';
 import 'package:opencode/shared/widgets/app_button.dart';
-import 'package:opencode/shared/widgets/app_pill.dart';
 import 'package:opencode/shared/widgets/screen_header.dart';
 import 'package:opencode/shared/widgets/soft_icon_tile.dart';
 import 'package:opencode/state/project_provider.dart';
@@ -300,8 +299,18 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
           children: <Widget>[
             ScreenHeader(
               title: project.name,
-              subtitle: 'Isolated workspace · ${project.fileSummary}',
-              trailing: _StatusPill(status: _status, onTap: _probe),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _StatusPill(status: _status, onTap: _probe),
+                  const SizedBox(width: AppSpacing.xs),
+                  _HeaderMenu(
+                    onOpenIde: _openIde,
+                    onClear: _clear,
+                    canClear: engine != null && !(engine.isRunning),
+                  ),
+                ],
+              ),
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Expanded(
@@ -347,9 +356,9 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
-                AppSpacing.sm,
+                AppSpacing.xs,
                 AppSpacing.lg,
-                AppSpacing.sm,
+                AppSpacing.xs,
               ),
               child: AgentComposer(
                 isRunning: engine?.isRunning ?? false,
@@ -362,11 +371,6 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
                 hint: 'Ask the agent about ${project.name}…',
               ),
             ),
-            _ChatActions(
-              onOpenIde: _openIde,
-              onClear: _clear,
-              enabled: engine != null && !(engine.isRunning),
-            ),
           ],
         ),
       ),
@@ -374,46 +378,79 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
   }
 }
 
-/// Small row under the composer: workspace access and transcript reset.
-class _ChatActions extends StatelessWidget {
-  const _ChatActions({
+/// Overflow menu holding the two actions that used to sit under the composer.
+///
+/// Moving them here reclaims a whole row of vertical space on every chat screen
+/// and keeps the header to: back, title, status dot, menu.
+class _HeaderMenu extends StatelessWidget {
+  const _HeaderMenu({
     required this.onOpenIde,
     required this.onClear,
-    required this.enabled,
+    required this.canClear,
   });
 
   final VoidCallback onOpenIde;
   final VoidCallback onClear;
-  final bool enabled;
+  final bool canClear;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.sm,
+    return PopupMenuButton<String>(
+      tooltip: 'More',
+      padding: EdgeInsets.zero,
+      offset: const Offset(0, 34),
+      color: AppColors.surface,
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: AppRadii.smAll),
+      icon: const Icon(
+        Icons.more_horiz_rounded,
+        size: 20,
+        color: AppColors.textSecondary,
       ),
-      child: Row(
-        children: <Widget>[
-          AppButton(
-            label: 'Files',
+      onSelected: (String value) {
+        if (value == 'files') {
+          onOpenIde();
+        } else if (value == 'clear') {
+          onClear();
+        }
+      },
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          value: 'files',
+          height: 42,
+          child: _MenuRow(
             icon: Icons.folder_open_rounded,
-            size: AppButtonSize.small,
-            variant: AppButtonVariant.ghost,
-            onPressed: onOpenIde,
+            label: 'Browse files',
           ),
-          const Spacer(),
-          AppButton(
-            label: 'Clear chat',
+        ),
+        PopupMenuItem<String>(
+          value: 'clear',
+          height: 42,
+          enabled: canClear,
+          child: const _MenuRow(
             icon: Icons.delete_sweep_rounded,
-            size: AppButtonSize.small,
-            variant: AppButtonVariant.ghost,
-            onPressed: enabled ? onClear : null,
+            label: 'Clear chat',
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Icon(icon, size: 17, color: AppColors.textSecondary),
+        const SizedBox(width: AppSpacing.sm),
+        Text(label, style: AppText.body),
+      ],
     );
   }
 }
@@ -426,50 +463,29 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (String label, IconData icon, Color background, Color foreground) =
-        switch (status) {
-      _EngineStatus.ready => (
-          'Ready',
-          Icons.check_circle_rounded,
-          AppColors.successSoft,
-          AppColors.success,
-        ),
-      _EngineStatus.working => (
-          'Working',
-          Icons.bolt_rounded,
-          AppColors.accentSoft,
-          AppColors.accentDark,
-        ),
-      _EngineStatus.noKey => (
-          'No API key',
-          Icons.key_rounded,
-          AppColors.accentAltSoft,
-          AppColors.accentAlt,
-        ),
-      _EngineStatus.offline => (
-          'Offline',
-          Icons.cloud_off_rounded,
-          AppColors.dangerSoft,
-          AppColors.danger,
-        ),
-      _EngineStatus.idle => (
-          'Idle',
-          Icons.circle_outlined,
-          AppColors.surfaceMuted,
-          AppColors.textSecondary,
-        ),
+    // A dot, not a pill: the header should read as a title, and the state is
+    // only interesting when it is not "ready".
+    final (String label, Color color) = switch (status) {
+      _EngineStatus.ready => ('Engine ready', AppColors.success),
+      _EngineStatus.working => ('Working', AppColors.accent),
+      _EngineStatus.noKey => ('Engine not configured', AppColors.accentAlt),
+      _EngineStatus.offline => ('Engine offline', AppColors.danger),
+      _EngineStatus.idle => ('Idle', AppColors.textMuted),
     };
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AppPill(
-        label: label,
-        icon: icon,
-        background: background,
-        foreground: foreground,
-        iconColor: foreground,
-        dense: true,
+    return Tooltip(
+      message: label,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+        ),
       ),
     );
   }
@@ -516,19 +532,19 @@ class _EmptyChat extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             const SoftIconTile(
-              size: 68,
-              radius: 22,
+              size: 52,
+              radius: 16,
               icon: Icons.terminal_rounded,
               background: AppColors.accentSoft,
               foreground: AppColors.accent,
               borderColor: AppColors.beige,
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'This project has its own chat',
-              style: AppText.cardTitle.copyWith(fontSize: 16),
+              style: AppText.cardTitle.copyWith(fontSize: 15),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.xs),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 320),
               child: Text(

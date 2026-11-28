@@ -6,26 +6,30 @@ icons without installing Pillow or any Android tooling:
 
     python3 tool/generate_launcher_icons.py
 
-The vector `</>` foreground used by the adaptive icon lives in
+The mark is the same geometric "O" as `lib/shared/widgets/opencode_logo.dart`: a
+heavy ring cut open at 3 o'clock with a dot in the opening. Keep the two in sync
+if the shape changes; the adaptive-icon vector lives in
 android/app/src/main/res/drawable/ic_launcher_foreground.xml.
 """
 
 from __future__ import annotations
 
+import math
 import os
 import struct
 import zlib
 
-ACCENT = (0xE4, 0x63, 0x2C)
-ACCENT_DARK = (0xC2, 0x4E, 0x1F)
+# OpenCode blue, matching AppColors.accent / AppColors.accentDark.
+ACCENT = (0x00, 0x7A, 0xFF)
+ACCENT_DARK = (0x00, 0x62, 0xCC)
 WHITE = (0xFF, 0xFF, 0xFF)
 
-# Glyph geometry as fractions of the icon box (matches the Flutter OpencodeLogo).
-LEFT_CHEVRON = ((0.36, 0.34), (0.22, 0.50), (0.36, 0.66))
-RIGHT_CHEVRON = ((0.64, 0.34), (0.78, 0.50), (0.64, 0.66))
-SLASH = ((0.585, 0.30), (0.415, 0.70))
-STROKE_HALF_WIDTH = 0.042
-CORNER_RADIUS = 0.24
+# Ring geometry as fractions of the icon box (matches the Flutter OpencodeLogo).
+RING_RADIUS = 0.285
+STROKE_HALF_WIDTH = 0.155 / 2.0
+DOT_RADIUS = 0.155 * 0.42
+GAP_HALF_ANGLE = 0.30  # radians either side of 3 o'clock
+CORNER_RADIUS = 0.26
 SUPERSAMPLE = 4
 
 DENSITIES = {
@@ -37,15 +41,6 @@ DENSITIES = {
 }
 
 
-def seg_distance(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
-    vx, vy = bx - ax, by - ay
-    wx, wy = px - ax, py - ay
-    length_sq = vx * vx + vy * vy
-    t = 0.0 if length_sq == 0 else max(0.0, min(1.0, (wx * vx + wy * vy) / length_sq))
-    dx, dy = px - (ax + t * vx), py - (ay + t * vy)
-    return (dx * dx + dy * dy) ** 0.5
-
-
 def rounded_square_distance(px: float, py: float, radius: float) -> float:
     dx = abs(px - 0.5) - (0.5 - radius)
     dy = abs(py - 0.5) - (0.5 - radius)
@@ -54,15 +49,21 @@ def rounded_square_distance(px: float, py: float, radius: float) -> float:
 
 
 def glyph_distance(px: float, py: float) -> float:
-    best = 1e9
-    for points in (LEFT_CHEVRON, RIGHT_CHEVRON):
-        for index in range(len(points) - 1):
-            best = min(
-                best,
-                seg_distance(px, py, points[index][0], points[index][1], points[index + 1][0], points[index + 1][1]),
-            )
-    best = min(best, seg_distance(px, py, SLASH[0][0], SLASH[0][1], SLASH[1][0], SLASH[1][1]))
-    return best - STROKE_HALF_WIDTH
+    """Signed distance to the "O" mark: negative inside the ink."""
+    dx, dy = px - 0.5, py - 0.5
+    distance_from_centre = (dx * dx + dy * dy) ** 0.5
+    angle = math.atan2(dy, dx)
+
+    # The opening: the ring is simply absent here, which is why the gap has hard
+    # edges instead of being painted over.
+    in_gap = abs(angle) < GAP_HALF_ANGLE and distance_from_centre < RING_RADIUS
+    ring = 1e9 if in_gap else abs(distance_from_centre - RING_RADIUS) - STROKE_HALF_WIDTH
+
+    dot_dx = px - (0.5 + RING_RADIUS * 0.98)
+    dot_dy = py - 0.5
+    dot = (dot_dx * dot_dx + dot_dy * dot_dy) ** 0.5 - DOT_RADIUS
+
+    return min(ring, dot)
 
 
 def mix(first, second, amount: float):
