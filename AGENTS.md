@@ -11,6 +11,8 @@
 - `.github/workflows/ci.yml`: `flutter analyze --no-fatal-infos` + `flutter test`.
 - The Gradle wrapper **is committed** (`android/gradlew`, `android/gradle/wrapper/gradle-wrapper.jar` from gradle v8.11.1) so CI needs no scaffolding step. Keep it that way; `android/.gitignore` deliberately does not ignore it.
 - Launcher icons are generated PNGs: regenerate with `python3 tool/generate_launcher_icons.py` (stdlib only, no Pillow).
+- `flutter_markdown_plus` is pinned to **1.0.7**: 1.0.8+ pulls `markdown >=7.3.1`, which needs Dart ^3.9.0, but CI runs Dart 3.7.2 (Flutter 3.29.3). Bumping it requires bumping the Flutter version in both workflows first.
+- `flutter analyze --no-fatal-infos` still treats **warnings** as fatal, so an unused import or an unused constructor parameter fails CI just like an error.
 
 ## Release signing
 - This repository is **public**, so the upload keystore lives ONLY in GitHub Actions secrets: `ANDROID_KEYSTORE_BASE64` (base64 of the `.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never commit a keystore, `key.properties` or the keystore archive — `.gitignore` blocks them and `uploads/` is ignored.
