@@ -131,7 +131,6 @@ class _Row extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.trailing,
-    this.onTap,
   });
 
   /// Row metrics shared with the divider so everything lines up.
@@ -147,7 +146,7 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget body = Padding(
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: gutter,
         vertical: AppSpacing.sm,
@@ -192,7 +191,5 @@ class _Row extends StatelessWidget {
         ],
       ),
     );
-
-    return body;
   }
 }
