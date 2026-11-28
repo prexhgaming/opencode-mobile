@@ -10,20 +10,20 @@ void main() {
         <String, dynamic>{
           'index': 0,
           'id': 'call_1',
-          'function': <String, dynamic>{'name': 'read_', 'arguments': '{"pa'},
+          'function': <String, dynamic>{'name': 'rea', 'arguments': '{"pa'},
         },
       ]);
       accumulator.merge(<Object?>[
         <String, dynamic>{
           'index': 0,
-          'function': <String, dynamic>{'name': 'file', 'arguments': 'th":"a.dart"}'},
+          'function': <String, dynamic>{'name': 'd', 'arguments': 'th":"a.dart"}'},
         },
       ]);
 
       final List<ToolCallRequest> calls = accumulator.build();
       expect(calls, hasLength(1));
       expect(calls.single.id, 'call_1');
-      expect(calls.single.name, 'read_file');
+      expect(calls.single.name, 'read');
       expect(calls.single.arguments['path'], 'a.dart');
     });
 
@@ -34,12 +34,12 @@ void main() {
         <String, dynamic>{
           'index': 1,
           'id': 'call_b',
-          'function': <String, dynamic>{'name': 'list_files', 'arguments': '{}'},
+          'function': <String, dynamic>{'name': 'glob', 'arguments': '{}'},
         },
         <String, dynamic>{
           'index': 0,
           'id': 'call_a',
-          'function': <String, dynamic>{'name': 'read_file', 'arguments': '{"path":"x"}'},
+          'function': <String, dynamic>{'name': 'read', 'arguments': '{"path":"x"}'},
         },
       ]);
 
@@ -67,7 +67,7 @@ void main() {
       accumulator.merge(<Object?>[
         <String, dynamic>{
           'index': 0,
-          'function': <String, dynamic>{'name': 'write_file', 'arguments': '{"path":'},
+          'function': <String, dynamic>{'name': 'write', 'arguments': '{"path":'},
         },
       ]);
 
@@ -82,7 +82,7 @@ void main() {
       accumulator.merge(<Object?>[
         <String, dynamic>{
           'index': 0,
-          'function': <String, dynamic>{'name': 'list_files', 'arguments': '{}'},
+          'function': <String, dynamic>{'name': 'glob', 'arguments': '{}'},
         },
       ]);
 
@@ -100,7 +100,7 @@ void main() {
             'id': 'c1',
             'type': 'function',
             'function': <String, dynamic>{
-              'name': 'read_file',
+              'name': 'read',
               'arguments': '{"path":"lib/main.dart"}',
             },
           },
@@ -122,7 +122,7 @@ void main() {
       final ChatCompletion completion = ChatCompletion.fromJson(json);
       expect(completion.content, 'Reading the file.');
       expect(completion.wantsTools, isTrue);
-      expect(completion.toolCalls.single.name, 'read_file');
+      expect(completion.toolCalls.single.name, 'read');
       // A reply that carries tool calls is a tool turn whatever the provider
       // labelled it.
       expect(completion.finishReason, 'tool_calls');

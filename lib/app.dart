@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
 import 'package:opencode/data/repositories/project_repository.dart';
-import 'package:opencode/features/home/home_shell.dart';
+import 'package:opencode/features/dashboard/dashboard_screen.dart';
 import 'package:opencode/features/splash/splash_screen.dart';
 import 'package:opencode/shared/widgets/app_button.dart';
 import 'package:opencode/shared/widgets/soft_icon_tile.dart';
@@ -85,7 +85,7 @@ class _OpencodeAppState extends State<OpencodeApp> {
               reducedMotion: boot?.settings.reducedMotion ?? false,
               nextBuilder: (BuildContext context) => boot == null
                   ? _StartupErrorScreen(error: snapshot.error, onRetry: _retry)
-                  : const HomeShell(),
+                  : const DashboardScreen(),
             ),
           ),
         );

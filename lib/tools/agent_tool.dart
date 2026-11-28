@@ -62,11 +62,12 @@ class AgentTool {
     this.presentParticiple,
   });
 
-  /// Wire name. Kept out of zyn-api's reserved OpenCode names on purpose: the
-  /// router aliases caller tools on the way upstream (`<name>_pi` when the name
-  /// collides with a real OpenCode tool, otherwise `run_command[_n]`) and
-  /// restores this exact name on every streamed line, so the app never has to
-  /// translate tool names itself.
+  /// Wire name — the real OpenCode tool names (`read`, `write`, `edit`, `bash`,
+  /// `grep`, `glob`, `webfetch`), so the app never translates a tool name in
+  /// either direction. zyn-api aliases a colliding name on the way upstream
+  /// (`read` → `read_pi`) and its `compileToolAliasRestorer` puts the caller's
+  /// name back on every streamed line, so this name is what the model sees and
+  /// what the app executes.
   final String name;
 
   final String description;
@@ -91,7 +92,8 @@ class AgentTool {
         },
       };
 
-  /// `read_file` → `Read file`, for error messages about unknown tools.
+  /// `read` → `Read`, `present_plan` → `Present plan`, for error messages about
+  /// unknown tools.
   static String humanize(String toolName) {
     if (toolName.isEmpty) {
       return 'Unknown tool';
@@ -102,30 +104,6 @@ class AgentTool {
         : spaced[0].toUpperCase() + spaced.substring(1);
   }
 }
-
-/// Tool names zyn-api treats specially (`adapters/opencode-zen.js`).
-///
-/// Declaring one of these would make the router alias *this* app's tool with a
-/// `_pi` suffix, which is legal but makes logs and traces confusing, so the
-/// registry asserts that no [AgentTool] uses them.
-const Set<String> zynReservedToolNames = <String>{
-  'read',
-  'shell',
-  'bash',
-  'glob',
-  'grep',
-  'edit',
-  'write',
-  'patch',
-  'webfetch',
-  'websearch',
-  'question',
-  'skill',
-  'subagent',
-  'todowrite',
-  'mcp-resource',
-  'opencode',
-};
 
 /// Rebuilds the `messages[].tool_calls` entry for a request we send back.
 ///

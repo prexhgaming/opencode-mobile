@@ -29,16 +29,6 @@ class ToolRegistry {
 
   String get availableNames => _tools.map((AgentTool tool) => tool.name).join(', ');
 
-  /// Names that collide with the OpenCode names zyn-api aliases on the wire.
-  ///
-  /// Kept empty by construction; the test suite asserts it, so a future tool
-  /// named `read` or `shell` fails loudly instead of quietly changing how the
-  /// engine routes it.
-  List<String> get reservedNameCollisions => _tools
-      .where((AgentTool tool) => zynReservedToolNames.contains(tool.name))
-      .map((AgentTool tool) => tool.name)
-      .toList(growable: false);
-
   AgentTool? byName(String name) {
     for (final AgentTool tool in _tools) {
       if (tool.name == name) {

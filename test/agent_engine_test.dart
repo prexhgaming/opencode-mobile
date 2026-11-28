@@ -133,7 +133,7 @@ void main() {
                   'index': 0,
                   'id': 'call_1',
                   'function': <String, dynamic>{
-                    'name': 'write_file',
+                    'name': 'write',
                     'arguments': jsonEncode(<String, String>{
                       'path': 'notes.md',
                       'content': 'hello from the agent',
@@ -180,7 +180,7 @@ void main() {
 
     final AgentEvent tool = engine.events
         .firstWhere((AgentEvent event) => event.kind == AgentEventKind.tool);
-    expect(tool.toolName, 'write_file');
+    expect(tool.toolName, 'write');
     expect(tool.toolTarget, 'notes.md');
     expect(tool.status, AgentEventStatus.success);
     expect(tool.detail, contains('hello from the agent'));

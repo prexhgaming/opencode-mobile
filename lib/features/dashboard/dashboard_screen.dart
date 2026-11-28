@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
-import 'package:opencode/features/chat/chat_screen.dart';
+import 'package:opencode/features/agent/project_chat_screen.dart';
 import 'package:opencode/features/dashboard/widgets/dashboard_toolbar.dart';
 import 'package:opencode/features/dashboard/widgets/empty_projects_view.dart';
 import 'package:opencode/features/dashboard/widgets/project_card.dart';
@@ -185,7 +185,7 @@ class DashboardScreen extends StatelessWidget {
                   project: project,
                   onOpenChat: () => _openChat(context, project),
                   onOpenIde: () => _openIde(context, project),
-                  onTap: () => _openIde(context, project),
+                  onTap: () => _openChat(context, project),
                   onAction: (ProjectCardAction action) =>
                       _handleAction(context, project, action),
                 ),
@@ -204,7 +204,7 @@ class DashboardScreen extends StatelessWidget {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (BuildContext context) =>
-              ChatScreen(projectId: project.id),
+              ProjectChatScreen(projectId: project.id),
         ),
       );
 

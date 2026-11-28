@@ -15,9 +15,9 @@ import 'package:opencode/tools/agent_tool.dart';
 /// "outside the sandbox" and can correct itself, instead of the whole turn
 /// failing.
 ///
-/// Tool names deliberately avoid zyn-api's reserved OpenCode names (see
-/// [zynReservedToolNames]): the router aliases whatever this app declares and
-/// restores these names on the way back, so no name translation happens here.
+/// Tool names are the real OpenCode ones (`read`, `write`, `edit`, `bash`,
+/// `grep`, `glob`, `webfetch`), so nothing in the app translates a tool name.
+/// zyn-api aliases a colliding name upstream and restores it on the way back.
 class SandboxTools {
   SandboxTools({
     required this.sandbox,
@@ -41,20 +41,20 @@ class SandboxTools {
 
   /// The eight tools, in the order the model receives them.
   List<AgentTool> build() => <AgentTool>[
-        _readFileTool(),
-        _writeFileTool(),
-        _editFileTool(),
-        _listFilesTool(),
-        _searchFilesTool(),
-        _runTerminalTool(),
-        _fetchUrlTool(),
+        _readTool(),
+        _writeTool(),
+        _editTool(),
+        _globTool(),
+        _grepTool(),
+        _bashTool(),
+        _webFetchTool(),
         _presentPlanTool(),
       ];
 
-  // ── read_file ────────────────────────────────────────────────────────────
+  // ── read ────────────────────────────────────────────────────────────
 
-  AgentTool _readFileTool() => AgentTool(
-        name: 'read_file',
+  AgentTool _readTool() => AgentTool(
+        name: 'read',
         description:
             'Read a text file from the project workspace. Returns the content with '
             'each line prefixed by its 1-based number as `<line>: <content>`; the '
@@ -86,7 +86,14 @@ class SandboxTools {
           final int offset = (_optionalInt(arguments, 'offset') ?? 1).clamp(1, 1 << 30);
           final int limit = (_optionalInt(arguments, 'limit') ?? readMaxLines).clamp(1, readMaxLines);
           try {
-            final String content = await sandbox.readFileContent(path);
+            String content;
+            try {
+              content = await sandbox.readFileContent(path);
+            } on FileSystemException {
+              // OpenCode's `read` accepts a directory as well as a file, so a
+              // directory path lists its entries instead of failing the call.
+              return _readDirectory(path, offset, limit);
+            }
             if (_looksBinary(content)) {
               return ToolExecutionResult.error(
                 'Cannot read $path as text: it looks like a binary file.',
@@ -104,7 +111,7 @@ class SandboxTools {
             return ToolExecutionResult.ok(
               '${body.isEmpty ? '(empty file)' : body}'
               '\n\n(Showing lines ${start + 1}-$end of ${lines.length}'
-              '${truncated ? '; call read_file with offset ${end + 1} for the rest' : ''})',
+              '${truncated ? '; call read with offset ${end + 1} for the rest' : ''})',
               detail: body,
             );
           } on SandboxViolation catch (error) {
@@ -115,13 +122,46 @@ class SandboxTools {
         },
       );
 
-  // ── write_file ───────────────────────────────────────────────────────────
+  /// Directory branch of `read`.
+  ///
+  /// Entries are numbered like file lines so `offset`/`limit` page the same way
+  /// whether the path is a file or a directory.
+  Future<ToolExecutionResult> _readDirectory(
+    String path,
+    int offset,
+    int limit,
+  ) async {
+    final String prefix = ProjectSandbox.sanitizeRelativePath(path);
+    final List<WorkspaceFile> files = await sandbox.scanFiles();
+    final List<WorkspaceFile> matching = files
+        .where((WorkspaceFile file) =>
+            file.relativePath == prefix ||
+            file.relativePath.startsWith('$prefix/'))
+        .toList(growable: false);
+    if (matching.isEmpty) {
+      return ToolExecutionResult.ok('No entries under $prefix.');
+    }
+    final int start = (offset - 1).clamp(0, matching.length);
+    final int end = (start + limit).clamp(0, matching.length);
+    final StringBuffer listing = StringBuffer();
+    for (int i = start; i < end; i++) {
+      listing.writeln('${i + 1}: ${matching[i].relativePath}  (${matching[i].sizeLabel})');
+    }
+    final String body = _truncate(listing.toString());
+    return ToolExecutionResult.ok(
+      '${matching.length} entr${matching.length == 1 ? 'y' : 'ies'} under $prefix:\n$body'
+      '${end < matching.length ? '\n\n(Showing ${start + 1}-$end; call read with offset ${end + 1} for the rest)' : ''}',
+      detail: body,
+    );
+  }
 
-  AgentTool _writeFileTool() => AgentTool(
-        name: 'write_file',
+  // ── write ────────────────────────────────────────────────────────────────
+
+  AgentTool _writeTool() => AgentTool(
+        name: 'write',
         description:
             'Create a file, or replace a whole file with new content. Parent '
-            'directories are created automatically. Prefer edit_file when only '
+            'directories are created automatically. Prefer edit when only '
             'part of an existing file changes, since a full rewrite loses any '
             'content you did not reproduce.',
         parameters: <String, dynamic>{
@@ -166,10 +206,10 @@ class SandboxTools {
         },
       );
 
-  // ── edit_file ────────────────────────────────────────────────────────────
+  // ── edit ────────────────────────────────────────────────────────────
 
-  AgentTool _editFileTool() => AgentTool(
-        name: 'edit_file',
+  AgentTool _editTool() => AgentTool(
+        name: 'edit',
         description:
             'Replace an exact piece of text in a file. `old_text` must match the '
             'file byte for byte, including indentation, and must be unique unless '
@@ -239,74 +279,90 @@ class SandboxTools {
         },
       );
 
-  // ── list_files ───────────────────────────────────────────────────────────
+  // ── glob ─────────────────────────────────────────────────────────────────
 
-  AgentTool _listFilesTool() => AgentTool(
-        name: 'list_files',
+  AgentTool _globTool() => AgentTool(
+        name: 'glob',
         description:
-            'List the files in the project workspace, one per line, with their '
-            'sizes. Pass a directory to list only that subtree.',
+            'Find files by path pattern, for example `**/*.dart` or `lib/**/*.md`, '
+            'and return the matching workspace-relative paths. Use grep instead '
+            'when you are looking for text inside files, and read to inspect a '
+            'single directory.',
         parameters: <String, dynamic>{
           'type': 'object',
           'properties': <String, dynamic>{
-            'path': <String, dynamic>{
+            'pattern': <String, dynamic>{
               'type': 'string',
-              'description': 'Optional directory to list, relative to the workspace root.',
+              'description': 'Glob pattern matched against workspace-relative paths.',
             },
           },
-          'required': <String>[],
+          'required': <String>['pattern'],
         },
-        kind: ToolKind.list,
-        presentParticiple: 'Listing',
+        kind: ToolKind.search,
+        presentParticiple: 'Finding',
         execute: (Map<String, dynamic> arguments) async {
-          final Object? rawPath = arguments['path'];
-          final String? directory = rawPath is String && rawPath.trim().isNotEmpty
-              ? rawPath.trim()
-              : null;
+          final String pattern = _requiredString(arguments, 'pattern');
           try {
-            // Validating the prefix keeps a listing from reaching outside the
-            // sandbox even though it never touches the file system directly.
-            final String? prefix =
-                directory == null ? null : ProjectSandbox.sanitizeRelativePath(directory);
+            final RegExp matcher = _globToRegExp(pattern);
             final List<WorkspaceFile> files = await sandbox.scanFiles();
-            final List<WorkspaceFile> matching = prefix == null
-                ? files
-                : files
-                    .where((WorkspaceFile file) =>
-                        file.relativePath == prefix ||
-                        file.relativePath.startsWith('$prefix/'))
-                    .toList(growable: false);
-            if (matching.isEmpty) {
-              return ToolExecutionResult.ok(
-                prefix == null
-                    ? 'The workspace is empty. Create a file with write_file.'
-                    : 'No files under $prefix.',
-              );
+            final List<String> matches = <String>[];
+            for (final WorkspaceFile file in files) {
+              if (!matcher.hasMatch(file.relativePath)) {
+                continue;
+              }
+              matches.add(file.relativePath);
+              if (matches.length >= 200) {
+                break;
+              }
             }
-            final StringBuffer listing = StringBuffer();
-            for (final WorkspaceFile file in matching.take(300)) {
-              listing.writeln('${file.relativePath}  (${file.sizeLabel})');
+            if (matches.isEmpty) {
+              return ToolExecutionResult.ok('No files match "$pattern".');
             }
-            final bool truncated = matching.length > 300;
-            final String body = listing.toString();
+            final String body = matches.join('\n');
             return ToolExecutionResult.ok(
-              '${matching.length} file${matching.length == 1 ? '' : 's'}'
-              '${prefix == null ? '' : ' under $prefix'}:\n$body'
-              '${truncated ? '\n… ${matching.length - 300} more not shown' : ''}',
+              '${matches.length} file${matches.length == 1 ? '' : 's'} '
+              'matching "$pattern":\n$body',
               detail: body,
             );
-          } on SandboxViolation catch (error) {
-            return ToolExecutionResult.error(_sandboxMessage(directory ?? '', error));
           } on FileSystemException catch (error) {
-            return ToolExecutionResult.error('Could not list files: ${error.message}');
+            return ToolExecutionResult.error(
+              'Could not scan the workspace: ${error.message}',
+            );
           }
         },
       );
 
-  // ── search_files ─────────────────────────────────────────────────────────
+  /// `**` spans directories; `*` and `?` stay inside one path segment.
+  static RegExp _globToRegExp(String pattern) {
+    final StringBuffer buffer = StringBuffer('^');
+    for (int i = 0; i < pattern.length; i++) {
+      final String char = pattern[i];
+      if (char == '*') {
+        if (i + 1 < pattern.length && pattern[i + 1] == '*') {
+          i++;
+          if (i + 1 < pattern.length && pattern[i + 1] == '/') {
+            i++;
+            buffer.write('(?:.*/)?');
+          } else {
+            buffer.write('.*');
+          }
+        } else {
+          buffer.write('[^/]*');
+        }
+      } else if (char == '?') {
+        buffer.write('[^/]');
+      } else {
+        buffer.write(RegExp.escape(char));
+      }
+    }
+    buffer.write(r'$');
+    return RegExp(buffer.toString());
+  }
 
-  AgentTool _searchFilesTool() => AgentTool(
-        name: 'search_files',
+  // ── grep ─────────────────────────────────────────────────────────
+
+  AgentTool _grepTool() => AgentTool(
+        name: 'grep',
         description:
             'Search the workspace files for a piece of text and return matching '
             'lines as `path:line: text`. Use this instead of reading whole files '
@@ -404,15 +460,15 @@ class SandboxTools {
         },
       );
 
-  // ── run_terminal_command ─────────────────────────────────────────────────
+  // ── bash ─────────────────────────────────────────────────
 
-  AgentTool _runTerminalTool() => AgentTool(
-        name: 'run_terminal_command',
+  AgentTool _bashTool() => AgentTool(
+        name: 'bash',
         description:
             'Placeholder: terminal execution is not wired into this build yet, so '
             'the command is NOT run and nothing in the workspace changes. The call '
             'returns a notice saying the terminal engine is still missing. Use '
-            'read_file, write_file, edit_file, list_files and search_files to '
+            'read, write, edit, glob and grep to '
             'inspect and change the project instead.',
         parameters: <String, dynamic>{
           'type': 'object',
@@ -446,17 +502,17 @@ class SandboxTools {
       'Not executed: this build has no terminal engine yet, so the command never '
       'ran and the workspace is unchanged.\n\n'
       'Requested command:\n$command\n\n'
-      'Use read_file, write_file, edit_file, list_files and search_files to '
+      'Use read, write, edit, glob and grep to '
       'inspect and change the project, and tell the user the terminal is not '
       'available yet.',
       detail: 'Terminal engine not wired in yet.',
     );
   }
 
-  // ── fetch_url ────────────────────────────────────────────────────────────
+  // ── webfetch ────────────────────────────────────────────────────────────
 
-  AgentTool _fetchUrlTool() => AgentTool(
-        name: 'fetch_url',
+  AgentTool _webFetchTool() => AgentTool(
+        name: 'webfetch',
         description:
             'Fetch an http(s) URL and return its body as text, truncated when '
             'large. Useful for reading documentation while working.',

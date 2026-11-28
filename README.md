@@ -19,12 +19,10 @@ no Android SDK is needed on the machine that edits it.
 - **Project cards** — folder tile, project name, file count, storage size,
   branch/workspace count, an AI-model pill, a three-dot menu
   (rename, change model, reload from sandbox, delete) and **Chat** + **IDE** buttons.
-- **Per-project chat** — history is stored inside that project's sandbox;
-  the model call itself is an explicit stub (see below).
 - **Per-project IDE** — browse, create, edit, save and delete files, with a path
   guard that rejects `..`, absolute paths and drive letters.
-- **Main agent chat** — a real streaming conversation with the zyn-api engine:
-  tool calls (read/write/edit files, search; `run_terminal_command` is still a
+- **Agent chat, one per project** — a real streaming conversation with the zyn-api engine:
+  tool calls (read/write/edit files, search; `bash` is still a
   placeholder), a live activity timeline, plan approval, a stop button and
   per-project persistence.
 - **Engine settings** — endpoint, local API key, connection test and a live model
@@ -75,10 +73,10 @@ What the agent can do — every entry is a tool defined in `lib/tools/`:
 
 | Tool | Purpose |
 | --- | --- |
-| `read_file`, `list_files`, `search_files` | inspect the workspace |
-| `write_file`, `edit_file` | create or change files (old/new text replacement) |
-| `run_terminal_command` | run a shell command inside the workspace |
-| `fetch_url` | read a public URL |
+| `read`, `glob`, `grep` | inspect the workspace: read a file or list a directory, find paths by pattern, search text |
+| `write`, `edit` | create or change files (old/new text replacement) |
+| `bash` | run a shell command inside the workspace |
+| `webfetch` | read a public URL |
 | `present_plan` | propose a plan and wait for approval |
 
 Every action shows up in the timeline as it happens (with expandable output), and
@@ -163,12 +161,10 @@ lib/
 ├── shared/widgets/           logo, pills, buttons, cards, icon tiles, file type icons
 └── features/
     ├── splash/               animated launch screen
-    ├── home/                 bottom-nav shell (Projects | Chat)
     ├── dashboard/            dashboard screen + toolbar, header, tabs, cards, empty state
     ├── projects/             create/rename dialog
-    ├── chat/                 per-project chat
     ├── ide/                  per-project file explorer + editor
-    ├── agent/                main agent chat + timeline, tool rows, composer, model picker
+    ├── agent/                per-project agent chat + timeline, tool rows, composer, model picker
     └── settings/             settings screen, AI model picker, engine section
 android/                      platform project (namespace com.opencode.mobile)
 tool/                         launcher icon generator + pre-push Dart checks
@@ -176,12 +172,12 @@ tool/                         launcher icon generator + pre-push Dart checks
 
 ## Not wired up yet
 
-The **per-project** `ChatScreen` (opened from a project card) still produces a
-clearly-marked stub reply: it keeps its own local history but does not call a model
-yet. The **Chat** tab is the real engine-backed conversation; pointing the
-per-project screen at the same engine is the next step.
+Every project opens straight into its own engine-backed chat: the transcript is
+stored in that project's `chat/agent_timeline.json`, and the agent can only touch
+that project's workspace. The older per-project `chat/history.json` store is no
+longer read by any screen.
 
-The agent's `run_terminal_command` tool is a placeholder too: it returns a
+The agent's `bash` tool is a placeholder too: it returns a
 "Not executed" notice instead of spawning a process, since a Flutter app on
 Android cannot fork a shell without Termux. Wiring a terminal engine into
 `SandboxTools._terminalPlaceholder` is what turns it on.

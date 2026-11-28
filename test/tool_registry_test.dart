@@ -42,15 +42,24 @@ void main() {
       }
     });
 
-    test('avoids the names zyn-api aliases on the wire', () {
-      expect(registry.reservedNameCollisions, isEmpty);
-      for (final AgentTool tool in registry.tools) {
-        expect(
-          zynReservedToolNames.contains(tool.name),
-          isFalse,
-          reason: '${tool.name} would be renamed by the engine',
-        );
-      }
+    test('declares the real OpenCode tool names', () {
+      // zyn-api aliases these names on the wire and restores them on the way
+      // back, so the app must send the canonical names rather than inventing
+      // its own — that is what removes tool-name translation from this app.
+      const Set<String> expected = <String>{
+        'read',
+        'write',
+        'edit',
+        'glob',
+        'grep',
+        'bash',
+        'webfetch',
+        'present_plan',
+      };
+      expect(
+        registry.tools.map((AgentTool tool) => tool.name).toSet(),
+        expected,
+      );
     });
 
     test('every declared name is dispatchable', () {
@@ -67,12 +76,12 @@ void main() {
           await registry.executeByName('does_not_exist', <String, dynamic>{});
       expect(result.isError, isTrue);
       expect(result.output, contains('Unknown tool'));
-      expect(result.output, contains('read_file'));
+      expect(result.output, contains('read'));
     });
 
     test('writes, reads and edits a file inside the sandbox', () async {
       final ToolExecutionResult write = await registry.executeByName(
-        'write_file',
+        'write',
         <String, dynamic>{
           'path': 'lib/main.dart',
           'content': 'void main() {}\n',
@@ -82,14 +91,14 @@ void main() {
       expect(await File('${sandbox.filesPath}/lib/main.dart').exists(), isTrue);
 
       final ToolExecutionResult read = await registry.executeByName(
-        'read_file',
+        'read',
         <String, dynamic>{'path': 'lib/main.dart'},
       );
       expect(read.isError, isFalse);
       expect(read.output, contains('1: void main() {}'));
 
       final ToolExecutionResult edit = await registry.executeByName(
-        'edit_file',
+        'edit',
         <String, dynamic>{
           'path': 'lib/main.dart',
           'old_text': 'main()',
@@ -105,7 +114,7 @@ void main() {
 
     test('refuses a path that tries to leave the workspace', () async {
       final ToolExecutionResult result = await registry.executeByName(
-        'read_file',
+        'read',
         <String, dynamic>{'path': '../../etc/passwd'},
       );
       expect(result.isError, isTrue);
@@ -114,19 +123,19 @@ void main() {
 
     test('an ambiguous edit is rejected until replace_all is set', () async {
       await registry.executeByName(
-        'write_file',
+        'write',
         <String, dynamic>{'path': 'a.txt', 'content': 'x\nx\n'},
       );
 
       final ToolExecutionResult blocked = await registry.executeByName(
-        'edit_file',
+        'edit',
         <String, dynamic>{'path': 'a.txt', 'old_text': 'x', 'new_text': 'y'},
       );
       expect(blocked.isError, isTrue);
       expect(blocked.output, contains('appears 2 times'));
 
       final ToolExecutionResult allowed = await registry.executeByName(
-        'edit_file',
+        'edit',
         <String, dynamic>{
           'path': 'a.txt',
           'old_text': 'x',
@@ -143,14 +152,14 @@ void main() {
 
     test('searches the workspace and reports the matching lines', () async {
       await registry.executeByName(
-        'write_file',
+        'write',
         <String, dynamic>{
           'path': 'notes.md',
           'content': '# Title\nneedle here\n',
         },
       );
       final ToolExecutionResult result = await registry.executeByName(
-        'search_files',
+        'grep',
         <String, dynamic>{'query': 'needle'},
       );
       expect(result.isError, isFalse);
@@ -158,27 +167,47 @@ void main() {
       expect(result.output, contains('needle here'));
     });
 
-    test('lists files with their sizes', () async {
+    test('glob finds files by pattern', () async {
       await registry.executeByName(
-        'write_file',
+        'write',
         <String, dynamic>{
           'path': 'src/app.dart',
           'content': 'void main() {}\n',
         },
       );
-      final ToolExecutionResult result =
-          await registry.executeByName('list_files', <String, dynamic>{});
-      expect(result.isError, isFalse);
+      await registry.executeByName(
+        'write',
+        <String, dynamic>{'path': 'notes.md', 'content': '# Notes\n'},
+      );
+      final ToolExecutionResult result = await registry.executeByName(
+        'glob',
+        <String, dynamic>{'pattern': '**/*.dart'},
+      );
+      expect(result.isError, isFalse, reason: result.output);
       expect(result.output, contains('src/app.dart'));
+      expect(result.output, isNot(contains('notes.md')));
     });
 
-    test('run_terminal_command reports that no terminal engine is wired in', () async {
+    test('read lists a directory when given one', () async {
       await registry.executeByName(
-        'write_file',
+        'write',
+        <String, dynamic>{'path': 'lib/main.dart', 'content': 'void main() {}\n'},
+      );
+      final ToolExecutionResult result = await registry.executeByName(
+        'read',
+        <String, dynamic>{'path': 'lib'},
+      );
+      expect(result.isError, isFalse, reason: result.output);
+      expect(result.output, contains('lib/main.dart'));
+    });
+
+    test('bash reports that no terminal engine is wired in', () async {
+      await registry.executeByName(
+        'write',
         <String, dynamic>{'path': 'hello.txt', 'content': 'hi'},
       );
       final ToolExecutionResult result = await registry.executeByName(
-        'run_terminal_command',
+        'bash',
         <String, dynamic>{'command': 'cat hello.txt'},
       );
       // Not an error: the run continues, the model just learns nothing executed.
