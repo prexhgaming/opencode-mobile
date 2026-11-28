@@ -25,7 +25,10 @@ class EngineServer {
     required this.apiKey,
     required this.catalog,
     required this.workingDirectory,
-    this.upstreamChatUrl = 'https://opencode.ai/zen/v1/chat/completions',
+    // `/zen/v1` is the CATALOG host and demands a real Zen key; inference lives
+    // on `/inference/v1` and answers the free-tier `Bearer public`. Posting
+    // chat completions to `/zen/v1` returns 401 `AuthError: Missing API key.`
+    this.upstreamChatUrl = 'https://opencode.ai/inference/v1/chat/completions',
     this.maxFallback = 3,
     this.maxAuto = 6,
     HttpClient Function()? clientFactory,

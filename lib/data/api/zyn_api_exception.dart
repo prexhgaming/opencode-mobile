@@ -41,7 +41,17 @@ class ZynApiException implements Exception {
   final bool isTimeout;
 
   /// Wrong or missing local API key — a Settings problem, not a retry.
-  bool get isAuthFailure => statusCode == 401 || code == 'invalid_api_key';
+  ///
+  /// Deliberately excludes [isUpstreamAuth]: an upstream 401 is relayed with
+  /// `upstream_error`, and telling the user to paste a local key for a failure
+  /// that happened on OpenCode's side sends them looking in the wrong place.
+  bool get isAuthFailure =>
+      (statusCode == 401 || code == 'invalid_api_key') && !isUpstreamAuth;
+
+  /// The OpenCode upstream itself refused the request (401 relayed as
+  /// `upstream_error`) — a fingerprint/endpoint problem, not a local key.
+  bool get isUpstreamAuth =>
+      code == 'upstream_error' && statusCode == 401;
 
   /// A free-model budget was exhausted.
   bool get isQuota => code == 'quota_exhausted' || code == 'rate_limit_exceeded';
@@ -150,9 +160,14 @@ class ZynApiException implements Exception {
   /// One actionable sentence for the transcript.
   String get friendlyMessage {
     final int? retry = retryAfterSeconds;
+    if (isUpstreamAuth) {
+      return 'The OpenCode upstream refused the request'
+          '${message.isEmpty ? '.' : ': $message'}';
+    }
     if (isAuthFailure) {
-      return 'The engine rejected the API key. Open zyn-api, copy the Local API '
-          'Key it prints at startup, and paste it in Settings → Zyn API engine.';
+      return 'The engine rejected the API key. The built-in engine mints its own '
+          'key on launch — if this persists, restart it from Settings → Built-in '
+          'engine.';
     }
     if (isEgressBlocked) {
       return 'The engine\'s outbound IP was flagged upstream'
