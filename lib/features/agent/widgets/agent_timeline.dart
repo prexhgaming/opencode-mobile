@@ -62,7 +62,9 @@ class AgentTimeline extends StatelessWidget {
       case AgentEventKind.user:
         return const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm);
       case AgentEventKind.assistant:
-        return const EdgeInsets.only(bottom: AppSpacing.sm);
+        // More air below prose than between tool rows: this is where the
+        // assistant's answer ends and its actions begin.
+        return const EdgeInsets.only(bottom: AppSpacing.md);
       case AgentEventKind.reasoning:
         return const EdgeInsets.only(bottom: AppSpacing.xs);
       case AgentEventKind.tool:
@@ -127,7 +129,7 @@ class _UserPrompt extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.84,
+          maxWidth: MediaQuery.sizeOf(context).width * 0.86,
         ),
         child: Container(
           decoration: BoxDecoration(
@@ -225,11 +227,11 @@ class _ErrorNotice extends StatelessWidget {
                 if (event.detail != null && event.detail!.trim().isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                    child: Text(
+                    // Errors often carry a path or an exit code: wrap it instead
+                    // of cutting it off, and let the user select it.
+                    child: SelectableText(
                       event.detail!,
                       style: AppText.caption,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],

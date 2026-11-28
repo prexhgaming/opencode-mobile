@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -39,7 +40,7 @@ class SandboxTools {
   /// Default command deadline; a command may ask for more via `timeout_ms`.
   static const int defaultCommandTimeoutMs = 30000;
 
-  /// The eight tools, in the order the model receives them.
+  /// The tools, in the order the model receives them.
   List<AgentTool> build() => <AgentTool>[
         _readTool(),
         _writeTool(),
@@ -47,9 +48,18 @@ class SandboxTools {
         _globTool(),
         _grepTool(),
         _bashTool(),
+        _diagnosticsTool(),
         _webFetchTool(),
         _presentPlanTool(),
       ];
+
+  /// Absolute path of this session's canonical workspace root.
+  ///
+  /// Everything resolves against this one directory: file tools, the shell's
+  /// working directory and the IDE. It is derived from the sandbox, which is in
+  /// turn derived from the app's documents directory — never hardcoded and never
+  /// inferred from the process' current directory.
+  String get workspaceRoot => sandbox.filesPath;
 
   // ── read ────────────────────────────────────────────────────────────
 
@@ -109,11 +119,16 @@ class SandboxTools {
             }
             final bool truncated = end < lines.length;
             final String body = _truncate(numbered.toString());
+            // The absolute path is part of every file result: the model must be
+            // able to quote a real location instead of guessing one, and the
+            // path it sees is the path the IDE and the shell use.
+            final String absolute = sandbox.resolveFile(path).path;
             return ToolExecutionResult.ok(
+              'path: $absolute\n'
               '${body.isEmpty ? '(empty file)' : body}'
               '\n\n(Showing lines ${start + 1}-$end of ${lines.length}'
               '${truncated ? '; call read with offset ${end + 1} for the rest' : ''})',
-              detail: body,
+              detail: 'path: $absolute\n$body',
             );
           } on SandboxViolation catch (error) {
             return ToolExecutionResult.error(_sandboxMessage(path, error));
@@ -191,13 +206,14 @@ class SandboxTools {
                 ? _lineCount(await sandbox.readFileContent(path))
                 : 0;
             await sandbox.writeFileContent(path, content);
-            final int newLines = _lineCount(content);
-            return ToolExecutionResult.ok(
-              '${existed ? 'Rewrote' : 'Created'} $path ($newLines lines, '
-              '${_bytesLabel(content.length)}).',
-              detail: _truncate(content),
-              addedLines: newLines,
-              removedLines: previousLines,
+            // Never report a write because the call returned: re-read the file
+            // from disk and compare it with what we meant to write.
+            return _verifyWrite(
+              path: path,
+              expected: content,
+              existed: existed,
+              previousLines: previousLines,
+              verb: existed ? 'Rewrote' : 'Created',
             );
           } on SandboxViolation catch (error) {
             return ToolExecutionResult.error(_sandboxMessage(path, error));
@@ -266,11 +282,15 @@ class SandboxTools {
                 ? original.replaceAll(oldText, newText)
                 : original.replaceFirst(oldText, newText);
             await sandbox.writeFileContent(path, updated);
-            return ToolExecutionResult.ok(
-              'Replaced $replaced occurrence${replaced == 1 ? '' : 's'} in $path.',
+            return _verifyWrite(
+              path: path,
+              expected: updated,
+              existed: true,
+              previousLines: _lineCount(original),
+              verb: 'Edited',
+              extra: 'Replaced $replaced occurrence${replaced == 1 ? '' : 's'}'
+                  '${replaceAll ? '' : ' (first match)'}.',
               detail: _diffSnippet(original, updated, oldText),
-              addedLines: _lineCount(newText) * replaced,
-              removedLines: _lineCount(oldText) * replaced,
             );
           } on SandboxViolation catch (error) {
             return ToolExecutionResult.error(_sandboxMessage(path, error));
@@ -466,17 +486,18 @@ class SandboxTools {
   AgentTool _bashTool() => AgentTool(
         name: 'bash',
         description:
-            'Placeholder: terminal execution is not wired into this build yet, so '
-            'the command is NOT run and nothing in the workspace changes. The call '
-            'returns a notice saying the terminal engine is still missing. Use '
-            'read, write, edit, glob and grep to '
-            'inspect and change the project instead.',
+            'Run a shell command. The command runs with its working directory set '
+            'to the project workspace root, so a file it creates is the same file '
+            'read/write/edit/glob/grep see, and the same file the IDE shows. Use '
+            'relative paths. Output and the exit code are returned; a non-zero '
+            'exit is reported as a failure. Keep commands short — this runs on a '
+            'phone.',
         parameters: <String, dynamic>{
           'type': 'object',
           'properties': <String, dynamic>{
             'command': <String, dynamic>{
               'type': 'string',
-              'description': 'Shell command to execute.',
+              'description': 'Shell command to execute in the workspace root.',
             },
             'timeout_ms': <String, dynamic>{
               'type': 'number',
@@ -490,24 +511,296 @@ class SandboxTools {
         presentParticiple: 'Running',
         execute: (Map<String, dynamic> arguments) async {
           final String command = _requiredString(arguments, 'command');
-          return _terminalPlaceholder(command);
+          final int timeoutMs = (_optionalInt(arguments, 'timeout_ms') ??
+                  defaultCommandTimeoutMs)
+              .clamp(1000, 600000);
+          return _runCommand(command, timeoutMs);
         },
       );
 
-  /// The terminal has no execution backend yet. Reporting that explicitly (and
-  /// not as a failure) keeps the model honest — it sees that nothing ran, so it
-  /// cannot describe output that never happened — while the timeline still shows
-  /// the requested command.
-  ToolExecutionResult _terminalPlaceholder(String command) {
-    return ToolExecutionResult.ok(
-      'Not executed: this build has no terminal engine yet, so the command never '
-      'ran and the workspace is unchanged.\n\n'
-      'Requested command:\n$command\n\n'
-      'Use read, write, edit, glob and grep to '
-      'inspect and change the project, and tell the user the terminal is not '
-      'available yet.',
-      detail: 'Terminal engine not wired in yet.',
-    );
+  /// Executes [command] with the workspace as the working directory.
+  ///
+  /// This is the piece that keeps the shell and the file tools honest: both
+  /// address the same absolute directory, so there is no mount to translate and
+  /// no second copy to synchronise. `PWD` and `HOME` are pinned to the workspace
+  /// so a command that leans on them still writes where the IDE looks.
+  Future<ToolExecutionResult> _runCommand(String command, int timeoutMs) async {
+    final String root = workspaceRoot;
+    try {
+      await sandbox.filesDirectory.create(recursive: true);
+    } on FileSystemException catch (error) {
+      return ToolExecutionResult.error(
+        'The workspace directory could not be created: $root\n${error.message}',
+      );
+    }
+
+    final String? shell = _shellExecutable();
+    if (shell == null) {
+      return ToolExecutionResult.error(
+        'No POSIX shell is available on this device, so the command was not run. '
+        'Use read, write, edit, glob and grep instead.',
+      );
+    }
+
+    Process? process;
+    try {
+      process = await Process.start(
+        shell,
+        <String>['-c', command],
+        workingDirectory: root,
+        environment: <String, String>{
+          'PWD': root,
+          'HOME': root,
+          'TERM': 'dumb',
+        },
+        includeParentEnvironment: true,
+      );
+
+      final StringBuffer stdout = StringBuffer();
+      final StringBuffer stderr = StringBuffer();
+      final Future<void> outDone =
+          process.stdout.transform(utf8.decoder).forEach(stdout.write);
+      final Future<void> errDone =
+          process.stderr.transform(utf8.decoder).forEach(stderr.write);
+
+      int exitCode;
+      try {
+        exitCode = await process.exitCode.timeout(
+          Duration(milliseconds: timeoutMs),
+        );
+      } on TimeoutException {
+        process.kill(ProcessSignal.sigkill);
+        await process.exitCode;
+        return ToolExecutionResult.error(
+          'Command timed out after ${(timeoutMs / 1000).round()}s and was '
+          'killed.\n\ncwd: $root\n\$ $command',
+        );
+      }
+      // Drain both pipes even after exit, otherwise trailing output is lost.
+      await Future.wait<void>(<Future<void>>[outDone, errDone]);
+
+      final String out = _truncate(stdout.toString().trimRight());
+      final String err = _truncate(stderr.toString().trimRight());
+      final String body = <String>[
+        'cwd: $root',
+        'exit: $exitCode',
+        if (out.isNotEmpty) 'stdout:\n$out',
+        if (err.isNotEmpty) 'stderr:\n$err',
+        if (out.isEmpty && err.isEmpty) '(no output)',
+      ].join('\n');
+
+      if (exitCode != 0) {
+        return ToolExecutionResult.error(
+          'Command failed with exit code $exitCode.\n$body',
+        );
+      }
+      return ToolExecutionResult.ok(body);
+    } on ProcessException catch (error) {
+      return ToolExecutionResult.error(
+        'Could not start the shell: ${error.message}\n\ncwd: $root',
+      );
+    } finally {
+      try {
+        await process?.stdin.close();
+      } on Object {
+        // The process is already gone; there is nothing left to flush.
+      }
+    }
+  }
+
+  /// Android ships `sh` in `/system/bin`; CI and desktop use `/bin/sh`.
+  static String? _shellExecutable() {
+    for (final String candidate in <String>[
+      '/system/bin/sh',
+      '/bin/sh',
+      '/usr/bin/sh',
+    ]) {
+      if (File(candidate).existsSync()) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  // ── diagnostics ───────────────────────────────────────────
+
+  AgentTool _diagnosticsTool() => AgentTool(
+        name: 'workspace_diagnostics',
+        description:
+            'Check the workspace itself: the absolute root, the resolved paths, '
+            'and whether files can be created, written, listed and read back. '
+            'Run this when a file you expect is missing, when paths look wrong, '
+            'or before blaming the environment. Uses a temporary probe file and '
+            'removes it afterwards.',
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'path': <String, dynamic>{
+              'type': 'string',
+              'description':
+                  'Optional workspace-relative path to resolve and inspect.',
+            },
+          },
+        },
+        kind: ToolKind.list,
+        presentParticiple: 'Checking',
+        execute: (Map<String, dynamic> arguments) async {
+          final Object? raw = arguments['path'];
+          final String? probePath =
+              raw is String && raw.trim().isNotEmpty ? raw.trim() : null;
+          return _diagnose(probePath);
+        },
+      );
+
+  /// Builds the diagnostic report.
+  ///
+  /// Deliberately excludes environment variables and anything outside the app's
+  /// own workspace: the report is about paths and permissions, not about the
+  /// user's device.
+  Future<ToolExecutionResult> _diagnose(String? probePath) async {
+    final String root = workspaceRoot;
+    final Directory rootDir = Directory(root);
+    final List<String> report = <String>[
+      'Workspace diagnostics',
+      'root: $root',
+      'cwd: ${Directory.current.path}',
+    ];
+    bool failed = false;
+
+    String failure(String step, Object error) {
+      failed = true;
+      final String message = error is FileSystemException
+          ? '${error.message} (${error.osError?.message ?? 'no OS message'})'
+          : '$error';
+      return '$step: FAILED — $message';
+    }
+
+    report.add('sandbox: ${sandbox.rootPath}');
+    final bool rootExists = await rootDir.exists();
+    final String mount = await _mountOf(root);
+    report.add('exists: ${rootExists ? 'yes' : 'no'}');
+    report.add('mount: $mount');
+
+    if (probePath != null) {
+      try {
+        final String resolved = sandbox.resolvePath(probePath);
+        final File file = File(resolved);
+        final bool exists = await file.exists();
+        report.add('resolved "$probePath": $resolved');
+        report.add('  exists: ${exists ? 'yes' : 'no'}');
+        if (exists) {
+          final FileStat stat = await file.stat();
+          report.add('  size: ${stat.size} bytes');
+        } else if (await Directory(resolved).exists()) {
+          report.add('  (it is a directory)');
+        }
+      } on SandboxViolation catch (error) {
+        report.add(failure('resolve "$probePath"', error));
+      } on FileSystemException catch (error) {
+        report.add(failure('stat "$probePath"', error));
+      }
+    }
+
+    // A probe inside a nested directory: one check covers directory creation,
+    // nested writes, listing and read-back in a single pass.
+    final String stamp = DateTime.now().microsecondsSinceEpoch.toString();
+    final String probeRelative = '.opencode-probe-$stamp/nested/probe.txt';
+    final String payload = 'opencode workspace probe $stamp';
+    String? absoluteProbe;
+    try {
+      absoluteProbe = sandbox.resolvePath(probeRelative);
+      await sandbox.filesDirectory.create(recursive: true);
+      report.add('nested dir create: ok');
+
+      await sandbox.writeFileContent(probeRelative, payload);
+      final File probe = File(absoluteProbe);
+      final bool exists = await probe.exists();
+      final int size = exists ? await probe.length() : 0;
+        report.add('write: ok ($absoluteProbe)');
+      report.add('exists after write: ${exists ? 'yes' : 'no'}');
+      report.add('size: $size bytes');
+      if (!exists || size == 0) {
+        failed = true;
+        report.add('exists after write: FAILED — the file is missing or empty');
+      }
+
+      final List<WorkspaceFile> listed = await sandbox.scanFiles();
+      final bool visible = listed
+          .any((WorkspaceFile file) => file.relativePath == probeRelative);
+      report.add('list: ${visible ? 'ok (file is visible)' : 'FAILED (file not listed)'}');
+      failed = failed || !visible;
+
+      final String readBack = await sandbox.readFileContent(probeRelative);
+      final bool matches = readBack == payload;
+      report.add('read back: ${matches ? 'ok (content matches)' : 'FAILED (content differs)'}');
+      failed = failed || !matches;
+    } on SandboxViolation catch (error) {
+      report.add(failure('probe', error));
+    } on FileSystemException catch (error) {
+      report.add(failure('probe', error));
+    } finally {
+      try {
+        await sandbox.deleteFile(probeRelative);
+        final String? probe = absoluteProbe;
+        if (probe != null) {
+          final Directory probeDir = File(probe).parent.parent;
+          // Only ever remove the probe directory itself, and only when its name
+          // is the one generated above — never a parent that could be the
+          // workspace root.
+          if (probeDir.path.contains('.opencode-probe-') &&
+              await probeDir.exists()) {
+            await probeDir.delete(recursive: true);
+          }
+        }
+        report.add('cleanup: ok');
+      } on FileSystemException catch (error) {
+        report.add(failure('cleanup', error));
+      }
+    }
+
+    report
+      ..add('')
+      ..add(
+        failed
+            ? 'verdict: the workspace has a real problem — see the FAILED lines above.'
+            : 'verdict: create, write, list and read all work inside this workspace.',
+      )
+      ..add(
+        'IDE: reads the same root through ProjectSandbox, so agent writes appear '
+        'after the file list refreshes.',
+      );
+
+    final String text = report.join('\n');
+    return failed
+        ? ToolExecutionResult.error(text, detail: text)
+        : ToolExecutionResult.ok(text, detail: text);
+  }
+
+  /// The mount point that contains [path], when the platform exposes it.
+  static Future<String> _mountOf(String path) async {
+    try {
+      final File mounts = File('/proc/mounts');
+      if (!await mounts.exists()) {
+        return 'unknown (no /proc/mounts)';
+      }
+      String best = '';
+      String bestLine = '';
+      for (final String line in await mounts.readAsLines()) {
+        final List<String> parts = line.split(' ');
+        if (parts.length < 2) {
+          continue;
+        }
+        final String mountPoint = parts[1];
+        if ((path == mountPoint || path.startsWith('$mountPoint/')) &&
+            mountPoint.length > best.length) {
+          best = mountPoint;
+          bestLine = '${parts[1]} (${parts.length > 2 ? parts[2] : 'unknown'})';
+        }
+      }
+      return bestLine.isEmpty ? 'unknown (not listed)' : bestLine;
+    } on FileSystemException {
+      return 'unknown (unreadable)';
+    }
   }
 
   // ── webfetch ────────────────────────────────────────────────────────────
@@ -611,6 +904,82 @@ class SandboxTools {
       );
 
   // ── Helpers ──────────────────────────────────────────────────────────────
+
+  /// Confirms a write actually landed, and reports what is on disk.
+  ///
+  /// A tool call returning does not mean the file exists: the path may have been
+  /// remapped, the parent may be read-only, or the disk may be full. So this
+  /// re-stats and re-reads the file and compares it with [expected]; anything
+  /// short of an exact match is a failure the model has to see.
+  Future<ToolExecutionResult> _verifyWrite({
+    required String path,
+    required String expected,
+    required bool existed,
+    required int previousLines,
+    required String verb,
+    String? extra,
+    String? detail,
+  }) async {
+    final File file = sandbox.resolveFile(path);
+    final String absolute = file.path;
+    final List<String> lines = <String>[
+      '$verb $path',
+      '  path: $absolute',
+      if (extra != null) '  $extra',
+    ];
+
+    try {
+      final bool exists = await file.exists();
+      lines.add('  exists: ${exists ? 'yes' : 'no'}');
+      if (!exists) {
+        final String message = <String>[
+          ...lines,
+          '  content: NOT VERIFIED — the file is missing after the write',
+        ].join('\n');
+        return ToolExecutionResult.error(message);
+      }
+
+      final FileStat stat = await file.stat();
+      final String actual = await file.readAsString();
+      final bool matches = actual == expected;
+      final int actualLines = _lineCount(actual);
+      lines
+        ..add('  size: ${stat.size} bytes (${_bytesLabel(stat.size)})')
+        ..add('  lines: $actualLines')
+        ..add(
+          '  content: ${matches ? 'verified (${actual.length} characters match)' : 'MISMATCH'}',
+        );
+
+      final String body = <String>[
+        ...lines,
+        if (detail != null && detail.trim().isNotEmpty) '',
+        if (detail != null && detail.trim().isNotEmpty) _truncate(detail.trim()),
+      ].join('\n');
+
+      if (!matches) {
+        return ToolExecutionResult.error(
+          '${body}\n\n'
+          'The file on disk does not contain the content that was written '
+          '(${actual.length} characters on disk vs ${expected.length} written). '
+          'Read it back before continuing.',
+          detail: body,
+        );
+      }
+
+      return ToolExecutionResult.ok(
+        body,
+        detail: body,
+        addedLines: actualLines,
+        removedLines: existed ? previousLines : 0,
+      );
+    } on FileSystemException catch (error) {
+      return ToolExecutionResult.error(
+        '${lines.join('\n')}\n'
+        '  verification: FAILED — ${error.message}'
+        '${error.osError == null ? '' : ' (${error.osError!.message})'}',
+      );
+    }
+  }
 
   static String _requiredString(Map<String, dynamic> arguments, String key) {
     final Object? value = arguments[key];

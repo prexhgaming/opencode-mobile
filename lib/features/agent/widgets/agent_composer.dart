@@ -3,8 +3,14 @@ import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
 import 'package:opencode/features/agent/widgets/composer_context_sheet.dart';
 
-/// The persistent composer: a multiline field, an add-context button, the model
-/// chip and a send button that turns into a stop button while the agent runs.
+/// The persistent composer: an expanding multiline field with the secondary
+/// actions on their own toolbar row.
+///
+/// The field grows with the text up to [maxFieldHeight] and then scrolls
+/// internally, so a long prompt stays editable without pushing the transcript
+/// off screen. The draft lives in this widget's state, which is why switching
+/// models, opening the context sheet or scrolling the conversation never loses
+/// it.
 class AgentComposer extends StatefulWidget {
   const AgentComposer({
     super.key,
@@ -29,6 +35,9 @@ class AgentComposer extends StatefulWidget {
   final bool enabled;
   final String hint;
 
+  /// Tallest the field may get before it scrolls instead of growing.
+  static const double maxFieldHeight = 148;
+
   @override
   State<AgentComposer> createState() => _AgentComposerState();
 }
@@ -42,7 +51,7 @@ class _AgentComposerState extends State<AgentComposer> {
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocusChanged);
-    // The send button has to follow the text, not just this widget's own state.
+    // The send button follows the text, not just this widget's own state.
     _controller.addListener(_onTextChanged);
   }
 
@@ -90,6 +99,8 @@ class _AgentComposerState extends State<AgentComposer> {
     if (picked == null || !mounted) {
       return;
     }
+    // Append instead of replacing: the draft typed before opening the sheet is
+    // part of the message.
     final String current = _controller.text.trimRight();
     final String next = current.isEmpty ? picked : '$current $picked';
     _controller
@@ -103,53 +114,65 @@ class _AgentComposerState extends State<AgentComposer> {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         border: Border.all(
           color: _focused ? AppColors.accent : AppColors.border,
           width: _focused ? 1.4 : 1,
         ),
-        boxShadow: AppShadows.subtle,
       ),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
+        AppSpacing.xxs,
         AppSpacing.xs,
-        AppSpacing.xs,
-        AppSpacing.xs,
+        AppSpacing.xxs,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          TextField(
-            controller: _controller,
-            focusNode: _focusNode,
-            enabled: widget.enabled,
-            minLines: 1,
-            maxLines: 6,
-            cursorColor: AppColors.accent,
-            style: AppText.body,
-            keyboardType: TextInputType.multiline,
-            textInputAction: TextInputAction.newline,
-            decoration: InputDecoration(
-              hintText: widget.hint,
-              hintStyle: AppText.body.copyWith(color: AppColors.textMuted),
-              border: InputBorder.none,
-              isCollapsed: true,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.xs,
+          ConstrainedBox(
+            // Grows to this height, then the editor scrolls internally.
+            constraints: const BoxConstraints(
+              maxHeight: AgentComposer.maxFieldHeight,
+            ),
+            child: TextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              enabled: widget.enabled,
+              minLines: 1,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              textInputAction: TextInputAction.newline,
+              textCapitalization: TextCapitalization.sentences,
+              // Smart punctuation mangles code and paths.
+              smartQuotesType: SmartQuotesType.disabled,
+              smartDashesType: SmartDashesType.disabled,
+              cursorColor: AppColors.accent,
+              style: AppText.body.copyWith(color: AppColors.textPrimary),
+              scrollPadding: const EdgeInsets.only(bottom: 96),
+              onTapOutside: (PointerDownEvent _) => _focusNode.unfocus(),
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                hintStyle: AppText.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                border: InputBorder.none,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.xxs),
           Row(
             children: <Widget>[
-              _IconCircle(
+              _ToolbarButton(
                 icon: Icons.add_rounded,
-                size: 32,
                 onTap: widget.enabled ? _insertContext : null,
                 tooltip: 'Add workspace file as context',
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -159,7 +182,7 @@ class _AgentComposerState extends State<AgentComposer> {
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.xs),
               _SendButton(
                 isRunning: widget.isRunning,
                 canSend: _canSend,
@@ -174,39 +197,33 @@ class _AgentComposerState extends State<AgentComposer> {
   }
 }
 
-/// Circular outline button used for the secondary composer actions.
-class _IconCircle extends StatelessWidget {
-  const _IconCircle({
+/// Flat toolbar action — no circle, no border, so the row reads as one control
+/// strip rather than three separate buttons.
+class _ToolbarButton extends StatelessWidget {
+  const _ToolbarButton({
     required this.icon,
-    required this.size,
     required this.onTap,
-    this.tooltip,
+    required this.tooltip,
   });
 
   final IconData icon;
-  final double size;
   final VoidCallback? onTap;
-  final String? tooltip;
+  final String tooltip;
 
   @override
   Widget build(BuildContext context) {
     final bool enabled = onTap != null;
     return Tooltip(
-      message: tooltip ?? '',
+      message: tooltip,
       child: InkWell(
         onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.border),
-            color: AppColors.surface,
-          ),
+        borderRadius: BorderRadius.circular(AppRadii.xs),
+        child: SizedBox(
+          width: 34,
+          height: 34,
           child: Icon(
             icon,
-            size: 18,
+            size: 20,
             color: enabled ? AppColors.textSecondary : AppColors.textMuted,
           ),
         ),
@@ -232,26 +249,30 @@ class _SendButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool stop = isRunning;
+    final bool active = stop || canSend;
     final Color background = stop
         ? AppColors.danger
         : (canSend ? AppColors.accent : AppColors.surfaceMuted);
-    final Color foreground = stop || canSend
+    final Color foreground = active
         ? AppColors.textOnAccent
-        : AppColors.textMuted;
+        : AppColors.textMuted.withAlpha(0x8A);
 
     return Tooltip(
       message: stop ? 'Stop' : 'Send',
-      child: InkWell(
-        onTap: stop ? onStop : (canSend ? onSend : null),
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-          child: Icon(
-            stop ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-            size: stop ? 18 : 18,
-            color: foreground,
+      child: Material(
+        color: background,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: stop ? onStop : (canSend ? onSend : null),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(
+              stop ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+              size: 20,
+              color: foreground,
+            ),
           ),
         ),
       ),
@@ -279,29 +300,33 @@ class _ModelChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(AppRadii.pill),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             const Icon(
-              Icons.grid_view_rounded,
-              size: 14,
+              Icons.auto_awesome_rounded,
+              size: 12,
               color: AppColors.accent,
             ),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: AppSpacing.xs),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.pill.copyWith(color: AppColors.textPrimary),
+                style: AppText.caption.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: AppSpacing.xxs),
             const Icon(
               Icons.keyboard_arrow_down_rounded,
-              size: 16,
-              color: AppColors.textSecondary,
+              size: 14,
+              color: AppColors.textMuted,
             ),
           ],
         ),

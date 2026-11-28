@@ -28,7 +28,7 @@ void main() {
 
   group('catalogue', () {
     test('declares every tool as an OpenAI function schema', () {
-      expect(registry.length, 8);
+      expect(registry.length, 9);
       for (final Map<String, dynamic> schema in registry.schemas) {
         expect(schema['type'], 'function');
         final Map<String, dynamic> function =
@@ -53,6 +53,7 @@ void main() {
         'glob',
         'grep',
         'bash',
+        'workspace_diagnostics',
         'webfetch',
         'present_plan',
       };
@@ -201,7 +202,7 @@ void main() {
       expect(result.output, contains('lib/main.dart'));
     });
 
-    test('bash reports that no terminal engine is wired in', () async {
+    test('bash runs commands in the workspace root', () async {
       await registry.executeByName(
         'write',
         <String, dynamic>{'path': 'hello.txt', 'content': 'hi'},
@@ -210,11 +211,10 @@ void main() {
         'bash',
         <String, dynamic>{'command': 'cat hello.txt'},
       );
-      // Not an error: the run continues, the model just learns nothing executed.
       expect(result.isError, isFalse, reason: result.output);
-      expect(result.output, contains('Not executed'));
-      expect(result.output, contains('cat hello.txt'));
-      expect(result.detail, contains('not wired in'));
+      expect(result.output, contains('cwd:'));
+      expect(result.output, contains('exit: 0'));
+      expect(result.output, contains('hi'));
     });
 
     test('present_plan suspends for approval instead of finishing', () async {

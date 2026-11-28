@@ -98,6 +98,22 @@ class ProjectProvider extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// Re-reads the project list from disk without showing the loading state.
+  ///
+  /// Agent tools write through the sandbox, not through this provider, so the
+  /// in-memory list — and with it the IDE file tree and the counters — is stale
+  /// the moment a turn ends. Refreshing is what makes those writes visible
+  /// without a second copy of the workspace anywhere.
+  Future<void> refresh() async {
+    try {
+      _projects = await _repository.loadAll();
+      _safeNotify();
+    } on Object {
+      // Keep the list we already have: a transient scan failure must not clear
+      // the dashboard or the IDE tree.
+    }
+  }
+
   /// Creates an isolated project and returns it (already in the list).
   Future<Project> createProject({required String name, String? modelId}) async {
     final Project created = await _repository.create(

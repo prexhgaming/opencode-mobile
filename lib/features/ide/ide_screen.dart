@@ -36,9 +36,38 @@ class _IdeScreenState extends State<IdeScreen> {
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    // The agent writes straight to the sandbox, so re-scan on entry instead of
+    // trusting the list loaded at app start.
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (mounted) {
+        context.read<ProjectProvider>().refresh();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _editor.dispose();
     super.dispose();
+  }
+
+  /// Re-scans the workspace and reloads the open file.
+  ///
+  /// This is the manual counterpart to the automatic refresh after a turn: if
+  /// the tree still looks stale, this proves whether the file is on disk or the
+  /// view is.
+  Future<void> _refresh() async {
+    final ProjectProvider projects = context.read<ProjectProvider>();
+    await projects.refresh();
+    if (!mounted) {
+      return;
+    }
+    final String? openPath = _openPath;
+    if (openPath != null && !_editing) {
+      await _openFile(openPath);
+    }
   }
 
   // --- File actions --------------------------------------------------------
@@ -268,11 +297,26 @@ class _IdeScreenState extends State<IdeScreen> {
                   _closeFile();
                 }
               },
-              trailing: AppButton(
-                label: 'New file',
-                icon: Icons.note_add_rounded,
-                size: AppButtonSize.small,
-                onPressed: _createFile,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  IconButton(
+                    tooltip: 'Refresh workspace',
+                    onPressed: _refresh,
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      size: 19,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xxs),
+                  AppButton(
+                    label: 'New file',
+                    icon: Icons.note_add_rounded,
+                    size: AppButtonSize.small,
+                    onPressed: _createFile,
+                  ),
+                ],
               ),
             ),
             Padding(
@@ -353,84 +397,89 @@ class _IdeScreenState extends State<IdeScreen> {
     }
 
     final List<WorkspaceFile> files = project.files;
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.xxl,
-      ),
-      itemCount: files.length,
-      itemBuilder: (BuildContext context, int index) {
-        final WorkspaceFile file = files[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: AppCard(
-            padding: EdgeInsets.zero,
-            shadows: const <BoxShadow>[],
-            onTap: () => _openFile(file.relativePath),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.xs,
-                AppSpacing.sm,
-              ),
-              child: Row(
-                children: <Widget>[
-                  SoftIconTile(
-                    icon: _iconFor(file.extension),
-                    size: 38,
-                    radius: 12,
-                    background: AppColors.surfaceMuted,
-                    foreground: AppColors.textSecondary,
-                    borderColor: AppColors.border,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          file.name,
-                          style: AppText.body.copyWith(
-                            fontWeight: FontWeight.w600,
+    return RefreshIndicator(
+      color: AppColors.accent,
+      onRefresh: _refresh,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+        ),
+        itemCount: files.length,
+        itemBuilder: (BuildContext context, int index) {
+          final WorkspaceFile file = files[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: AppCard(
+              padding: EdgeInsets.zero,
+              shadows: const <BoxShadow>[],
+              onTap: () => _openFile(file.relativePath),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.xs,
+                  AppSpacing.sm,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    SoftIconTile(
+                      icon: _iconFor(file.extension),
+                      size: 38,
+                      radius: 12,
+                      background: AppColors.surfaceMuted,
+                      foreground: AppColors.textSecondary,
+                      borderColor: AppColors.border,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            file.name,
+                            style: AppText.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${file.sizeLabel} · '
-                          '${Formatters.relativeTime(file.updatedAt)}',
-                          style: AppText.caption,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            '${file.sizeLabel} · '
+                            '${Formatters.relativeTime(file.updatedAt)}',
+                            style: AppText.caption,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete file',
-                    onPressed: () => _deleteFile(file.relativePath),
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 34,
-                      height: 34,
+                    IconButton(
+                      tooltip: 'Delete file',
+                      onPressed: () => _deleteFile(file.relativePath),
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 34,
+                        height: 34,
+                      ),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 19,
+                        color: AppColors.textMuted,
+                      ),
                     ),
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      size: 19,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 

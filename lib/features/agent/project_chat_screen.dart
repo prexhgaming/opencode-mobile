@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
@@ -112,6 +114,7 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
     if (!mounted) {
       return;
     }
+    final bool wasWorking = _status == _EngineStatus.working;
     setState(() {
       if (_engine?.isRunning == true) {
         _status = _EngineStatus.working;
@@ -120,6 +123,11 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
         _status = _EngineStatus.ready;
       }
     });
+    if (wasWorking && _engine?.isRunning != true) {
+      // Tools write straight to the sandbox, so the file list the IDE and the
+      // dashboard read has to be re-scanned or agent writes look missing.
+      unawaited(context.read<ProjectProvider>().refresh());
+    }
     if (_followTail) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
         if (mounted && _scroll.hasClients) {
@@ -293,11 +301,14 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      // The keyboard resizes the body instead of covering the composer.
+      resizeToAvoidBottomInset: true,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: <Widget>[
             ScreenHeader(
+              dense: true,
               title: project.name,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -353,22 +364,27 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
                 totalTokens: engine.totalTokens,
                 contextLimit: engine.contextLimit,
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.xs,
-                AppSpacing.lg,
-                AppSpacing.xs,
-              ),
-              child: AgentComposer(
-                isRunning: engine?.isRunning ?? false,
-                enabled: engine != null && !_loading,
-                modelLabel: _modelLabel(engine),
-                onSend: _send,
-                onStop: _stop,
-                onPickModel: _pickModel,
-                loadWorkspacePaths: _workspacePaths,
-                hint: 'Ask the agent about ${project.name}…',
+            // Bottom inset is the keyboard's job (resizeToAvoidBottomInset) plus
+            // the gesture/nav bar, so the composer never hides the last message.
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                child: AgentComposer(
+                  isRunning: engine?.isRunning ?? false,
+                  enabled: engine != null && !_loading,
+                  modelLabel: _modelLabel(engine),
+                  onSend: _send,
+                  onStop: _stop,
+                  onPickModel: _pickModel,
+                  loadWorkspacePaths: _workspacePaths,
+                  hint: 'Ask the agent about ${project.name}…',
+                ),
               ),
             ),
           ],

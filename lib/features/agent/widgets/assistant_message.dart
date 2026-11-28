@@ -119,7 +119,9 @@ MarkdownStyleSheet markdownStyleSheet(TextStyle base) {
       horizontal: AppSpacing.sm,
       vertical: 6,
     ),
-    tableColumnWidth: const IntrinsicColumnWidth(),
+    // Flexible columns keep a wide table inside the transcript width instead of
+    // overflowing it; cells wrap rather than being cut off.
+    tableColumnWidth: const FlexColumnWidth(),
   );
 }
 
@@ -165,15 +167,22 @@ class _CodeBlock extends StatelessWidget {
               ],
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.sm,
+          ConstrainedBox(
+            // Very long blocks scroll vertically; the width is the transcript's,
+            // so the horizontal scroll below handles long lines.
+            constraints: const BoxConstraints(maxHeight: 380),
+            child: SingleChildScrollView(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: Text(block.text, style: AppText.mono),
+              ),
             ),
-            child: Text(block.text, style: AppText.mono),
           ),
         ],
       ),

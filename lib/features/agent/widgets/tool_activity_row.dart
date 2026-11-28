@@ -89,11 +89,24 @@ class _ToolActivityRowState extends State<ToolActivityRow> {
               border: Border.all(color: AppColors.border),
             ),
             padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Text(
-              detail,
-              style: AppText.mono.copyWith(fontSize: 11.5, color: AppColors.textPrimary),
-              maxLines: 20,
-              overflow: TextOverflow.ellipsis,
+            child: ConstrainedBox(
+              // Long output scrolls instead of being clipped: absolute paths and
+              // exit codes are the whole point of expanding a row.
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: SingleChildScrollView(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  // No wrapping and no ellipsis: a path is never shortened, and
+                  // the user can select it to copy.
+                  child: SelectableText(
+                    detail,
+                    style: AppText.mono.copyWith(
+                      fontSize: 11.5,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
       ],

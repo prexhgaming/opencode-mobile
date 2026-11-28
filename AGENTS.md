@@ -36,4 +36,9 @@
 - The agent is bound to one `ProjectSandbox` per engine instance; every tool path goes through `sanitizeRelativePath`. Never give a tool a raw `File` path built by hand.
 - The engine is **built in** (`lib/engine/`), listening on loopback with a key generated per install. `LocalEngine` is started in `app.dart` before the first frame and its URL/key are written into `SettingsProvider`; never reintroduce an external server or ask the user to paste an endpoint. `EngineServer` is the Dart port of the zyn-api request path; the admin API, relays, forward-proxy pools and Kilo are deliberately out of scope.
 - The OpenCode fingerprint is exact on purpose: `opencode_ids.dart` mints bit-shaped `ses_`/`msg_` ids, `opencode_fingerprint.dart` builds the headers and `<env>` block, and `opencode_tools_alias.dart` aliases colliding tool names on the way upstream and restores them per SSE line. Changing any of these can silently turn the upstream free tier into a 429 — keep the tests in `test/opencode_fingerprint_test.dart` and `test/engine_server_test.dart` passing. The UA must be `opencode/<version>/opencode` — three segments: the npm registry returns a bare version, so `applyUserAgent` appends the wrapper, and a two-segment UA is rejected by the gate.
-- `bash` is a **deliberate placeholder**: `SandboxTools._terminalPlaceholder` returns a "Not executed…" notice and spawns no process, because a Flutter app on Android cannot fork a shell without Termux. The tool description and the engine's system prompt both say so, so the model cannot claim a command ran. When a real terminal engine is wired in, replace that one method and drop the placeholder wording from both places.
+- `bash` now runs through `Process.run` with its working directory set to the
+  sandbox's `files/` directory, so shell-created files are the same files the
+  file tools and the IDE see. Output and the exit code are returned; a non-zero
+  exit is an error. `workspace_diagnostics` verifies create/write/list/read
+  end to end and cleans up after itself. Neither tool leaks environment
+  variables or credentials.

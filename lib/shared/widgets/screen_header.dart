@@ -14,6 +14,7 @@ class ScreenHeader extends StatelessWidget {
     this.subtitleWidget,
     this.trailing,
     this.onBack,
+    this.dense = false,
   });
 
   final String title;
@@ -24,6 +25,10 @@ class ScreenHeader extends StatelessWidget {
 
   final Widget? trailing;
   final VoidCallback? onBack;
+
+  /// 52px instead of 58px, for screens where the conversation matters more than
+  /// the chrome (the project chat).
+  final bool dense;
 
   /// Control size shared with the home header.
   static const double controlSize = 38;
@@ -47,12 +52,12 @@ class ScreenHeader extends StatelessWidget {
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: SizedBox(
-        height: 58,
+        height: dense ? 52 : 58,
         child: Row(
           children: <Widget>[
             if (onBack != null) ...<Widget>[
-              _BackButton(onTap: onBack!),
-              const SizedBox(width: AppSpacing.md),
+              _BackButton(onTap: onBack!, dense: dense),
+              SizedBox(width: dense ? AppSpacing.sm : AppSpacing.md),
             ],
             Expanded(
               child: Column(
@@ -61,7 +66,9 @@ class ScreenHeader extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     title,
-                    style: AppText.appTitle,
+                    style: dense
+                        ? AppText.appTitle.copyWith(fontSize: 15.5)
+                        : AppText.appTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -84,9 +91,10 @@ class ScreenHeader extends StatelessWidget {
 }
 
 class _BackButton extends StatelessWidget {
-  const _BackButton({required this.onTap});
+  const _BackButton({required this.onTap, this.dense = false});
 
   final VoidCallback onTap;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -99,16 +107,16 @@ class _BackButton extends StatelessWidget {
             onTap: onTap,
             borderRadius: AppRadii.smAll,
             child: Container(
-              width: ScreenHeader.controlSize,
-              height: ScreenHeader.controlSize,
+              width: dense ? 32 : ScreenHeader.controlSize,
+              height: dense ? 32 : ScreenHeader.controlSize,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 borderRadius: AppRadii.smAll,
                 border: Border.all(color: AppColors.border),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.arrow_back_rounded,
-                size: 19,
+                size: dense ? 18 : 19,
                 color: AppColors.textPrimary,
               ),
             ),

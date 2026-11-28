@@ -172,17 +172,19 @@ android/                      platform project (namespace com.opencode.mobile)
 tool/                         launcher icon generator + pre-push Dart checks
 ```
 
-## Not wired up yet
+## What runs, and what is out of scope
 
 Every project opens straight into its own engine-backed chat: the transcript is
 stored in that project's `chat/agent_timeline.json`, and the agent can only touch
 that project's workspace. The older per-project `chat/history.json` store is no
 longer read by any screen.
 
-The agent's `bash` tool is a placeholder too: it returns a
-"Not executed" notice instead of spawning a process, since a Flutter app on
-Android cannot fork a shell without Termux. Wiring a terminal engine into
-`SandboxTools._terminalPlaceholder` is what turns it on.
+The agent's `bash` tool runs through `Process.run` with its working directory
+set to the project's `files/` directory, so files created by a command are the
+same files the file tools and the IDE read. Output and the exit code are
+returned, and a non-zero exit is reported as a failure. `workspace_diagnostics`
+verifies create/write/list/read end to end with a temporary probe file and
+cleans it up afterwards.
 
 The built-in engine is a Dart port of the part of zyn-api the app needs: the
 OpenCode fingerprint (headers, session ids, tool aliasing, history repair,
