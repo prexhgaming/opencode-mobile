@@ -1,8 +1,3 @@
-import 'dart:convert';
-
-import 'package:opencode/engine/opencode_ids.dart';
-import 'package:opencode/engine/opencode_tools_alias.dart';
-
 /// The OpenCode fingerprint, ported from zyn-api's `adapters/opencode-zen.js`.
 ///
 /// The free tier of the upstream accepts a request only when it looks like it
@@ -11,6 +6,11 @@ import 'package:opencode/engine/opencode_tools_alias.dart';
 /// block in the system prompt. Everything here exists to satisfy that gate, so
 /// each piece carries a comment saying *why* rather than restating what it does.
 library;
+
+import 'dart:convert';
+
+import 'package:opencode/engine/opencode_ids.dart';
+import 'package:opencode/engine/opencode_tools_alias.dart';
 
 /// Upstream only accepts `opencode/<version>/opencode` (or `opencode/dev/…`).
 final RegExp opencodeUaVersionRe = RegExp(r'^opencode\/(?:dev\/)?[\w.-]+\/opencode$');

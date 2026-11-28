@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 /// Tool aliasing, history repair and alias restoration — ported from zyn-api's
 /// `adapters/opencode-zen.js` and `proxy/stream.js`.
 ///
@@ -9,6 +7,8 @@ import 'dart:convert';
 /// back. Restoring happens per SSE line, which is why it lives here next to the
 /// aliaser that produced the map.
 library;
+
+import 'dart:convert';
 
 /// Real OpenCode tool names; a caller tool with one of these is aliased `_pi`.
 const Set<String> opencodeToolNames = <String>{

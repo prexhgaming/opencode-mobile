@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:opencode/engine/opencode_catalog.dart';
 import 'package:opencode/engine/opencode_fingerprint.dart';
+import 'package:opencode/engine/opencode_ids.dart';
 import 'package:opencode/engine/opencode_tools_alias.dart';
 
 /// The built-in engine: an OpenAI-compatible server on loopback.
@@ -128,13 +130,13 @@ class EngineServer {
 
       await _sendError(response, HttpStatus.notFound, 'Unknown endpoint: $path');
     } on Object catch (error) {
-      if (!response.headersSent) {
+      try {
         await _sendError(
           response,
           HttpStatus.internalServerError,
           'Engine failure: $error',
         );
-      } else {
+      } on Object {
         await response.close();
       }
     }
@@ -275,10 +277,8 @@ class EngineServer {
         final HttpClientResponse upstreamResponse = await upstream.close();
 
         if (upstreamResponse.statusCode != HttpStatus.ok) {
-          final String errorText = await utf8.decodeStream(
-            upstreamResponse,
-            allowMalformed: true,
-          );
+          final String errorText =
+              await const Utf8Decoder(allowMalformed: true).bind(upstreamResponse).join();
           lastFailure = _recordFailure(
             modelId,
             upstreamResponse.statusCode,
@@ -416,7 +416,7 @@ class EngineServer {
     Map<String, dynamic>? usage;
     String finishReason = 'stop';
 
-    final String raw = await utf8.decodeStream(upstream, allowMalformed: true);
+    final String raw = await const Utf8Decoder(allowMalformed: true).bind(upstream).join();
     for (final String line in const LineSplitter().convert(raw)) {
       if (!line.startsWith('data:')) {
         continue;

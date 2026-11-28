@@ -1,5 +1,3 @@
-import 'dart:math';
-
 /// OpenCode-compatible identifiers, ported from zyn-api's
 /// `adapters/opencode-zen.js`.
 ///
@@ -10,6 +8,8 @@ import 'dart:math';
 /// long-lived process re-mints its session weekly — comfortably inside the
 /// window — and keeps prompt-cache affinity the rest of the time.
 library;
+
+import 'dart:math';
 
 const String _base62 =
     '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';

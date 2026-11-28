@@ -1,8 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:opencode/engine/opencode_fingerprint.dart';
-
 /// Model catalog for the built-in engine, ported from zyn-api's
 /// `catalog/discovery.js` and `proxy/model-failover.js`.
 ///
@@ -12,6 +7,11 @@ import 'package:opencode/engine/opencode_fingerprint.dart';
 /// a client can always ask for "whatever has quota left" even with no catalog at
 /// all — the router resolves it.
 library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:opencode/engine/opencode_fingerprint.dart';
 
 /// Fetches the catalog document. Injected so tests need no network.
 typedef CatalogFetcher = Future<String> Function(Uri uri);
