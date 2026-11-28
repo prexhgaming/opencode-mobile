@@ -183,6 +183,15 @@ void main() {
         'messages': <Map<String, dynamic>>[
           <String, dynamic>{'role': 'user', 'content': 'hi'},
         ],
+        // Declared so the engine aliases it upstream and the assertion below
+        // proves the aggregated path restores it: without the tool there is no
+        // alias map, and `read_pi` would legitimately come back untouched.
+        'tools': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'type': 'function',
+            'function': <String, dynamic>{'name': 'read'},
+          },
+        ],
       },
       key: 'test-key',
     );

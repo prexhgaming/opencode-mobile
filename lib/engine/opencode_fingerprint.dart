@@ -33,13 +33,23 @@ bool applyUserAgent(String raw) {
   if (value.isEmpty) {
     return false;
   }
-  final String candidate =
-      value.startsWith('opencode/') ? value : 'opencode/$value';
-  if (!opencodeUaVersionRe.hasMatch(candidate)) {
-    return false;
+  // The registry publishes a bare version (`1.2.3`), so normalise both shapes it
+  // can arrive in: a full UA and a version on its own. Anything that survives
+  // neither is rejected outright — letting a malformed value through would break
+  // the gate for every later request.
+  final List<String> candidates = <String>[
+    value,
+    if (value.startsWith('opencode/') && !value.endsWith('/opencode'))
+      '$value/opencode',
+    if (!value.startsWith('opencode/')) 'opencode/$value/opencode',
+  ];
+  for (final String candidate in candidates) {
+    if (opencodeUaVersionRe.hasMatch(candidate)) {
+      _userAgent = candidate;
+      return true;
+    }
   }
-  _userAgent = candidate;
-  return true;
+  return false;
 }
 
 String _projectId = randomHex(20);

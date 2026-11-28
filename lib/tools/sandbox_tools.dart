@@ -86,14 +86,15 @@ class SandboxTools {
           final int offset = (_optionalInt(arguments, 'offset') ?? 1).clamp(1, 1 << 30);
           final int limit = (_optionalInt(arguments, 'limit') ?? readMaxLines).clamp(1, readMaxLines);
           try {
-            String content;
-            try {
-              content = await sandbox.readFileContent(path);
-            } on FileSystemException {
-              // OpenCode's `read` accepts a directory as well as a file, so a
-              // directory path lists its entries instead of failing the call.
+            // OpenCode's `read` takes a directory as well as a file. Probe for
+            // that here instead of catching the read failure: the probe goes
+            // through the sandbox, which validates the path and throws on an
+            // escape, and it cannot mistake a file that failed to read for a
+            // directory.
+            if (await sandbox.resolveDirectory(path).exists()) {
               return _readDirectory(path, offset, limit);
             }
+            final String content = await sandbox.readFileContent(path);
             if (_looksBinary(content)) {
               return ToolExecutionResult.error(
                 'Cannot read $path as text: it looks like a binary file.',

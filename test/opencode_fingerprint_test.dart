@@ -227,7 +227,7 @@ void main() {
     test('the UA is the shape upstream expects', () {
       expect(opencodeUaVersionRe.hasMatch(opencodeUserAgent), isTrue);
       expect(applyUserAgent('1.2.3'), isTrue);
-      expect(opencodeUserAgent, 'opencode/1.2.3');
+      expect(opencodeUserAgent, 'opencode/1.2.3/opencode');
       expect(applyUserAgent('not a version'), isFalse);
     });
 
