@@ -185,8 +185,10 @@ void main() {
     expect(tool.status, AgentEventStatus.success);
     expect(tool.detail, contains('hello from the agent'));
 
-    // Two steps: the tool turn, then the final answer.
-    expect(engine.stepCount, 2);
+    // Two steps: the tool turn, then the final answer. The completed event
+    // snapshots the count; the live counter is reset once the turn is idle.
+    expect(engine.events.last.steps, 2);
+    expect(engine.stepCount, 0);
     expect(requests, 2);
     expect(
       engine.events
