@@ -950,10 +950,16 @@ class SandboxTools {
           '  content: ${matches ? 'verified (${actual.length} characters match)' : 'MISMATCH'}',
         );
 
+      final String preview = detail != null && detail.trim().isNotEmpty
+          ? _truncate(detail.trim())
+          : (expected.length > 800
+              ? '${expected.substring(0, 800)}\n… (preview truncated)'
+              : expected);
+
       final String body = <String>[
         ...lines,
-        if (detail != null && detail.trim().isNotEmpty) '',
-        if (detail != null && detail.trim().isNotEmpty) _truncate(detail.trim()),
+        if (preview.trim().isNotEmpty) '',
+        if (preview.trim().isNotEmpty) preview,
       ].join('\n');
 
       if (!matches) {
