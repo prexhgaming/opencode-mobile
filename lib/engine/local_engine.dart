@@ -162,7 +162,9 @@ class LocalEngine extends ChangeNotifier {
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException('catalog answered ${response.statusCode}', uri: uri);
       }
-      return await utf8.decodeStream(response, allowMalformed: true);
+      return await const Utf8Decoder(allowMalformed: true)
+          .bind(response)
+          .join();
     } finally {
       client.close(force: true);
     }
