@@ -144,7 +144,6 @@ class _Row extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? trailing;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -194,12 +193,6 @@ class _Row extends StatelessWidget {
       ),
     );
 
-    if (onTap == null) {
-      return body;
-    }
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(onTap: onTap, child: body),
-    );
+    return body;
   }
 }

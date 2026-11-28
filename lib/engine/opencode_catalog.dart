@@ -15,7 +15,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:opencode/engine/opencode_fingerprint.dart';
-import 'package:opencode/models/model_id.dart';
 
 export 'package:opencode/models/model_id.dart'
     show defaultModelId, humanizeModelId, normalizeModelId;

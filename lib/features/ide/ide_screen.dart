@@ -294,7 +294,7 @@ class _IdeScreenState extends State<IdeScreen> {
                   ),
                   const Spacer(),
                   AppPill(
-                    label: project.model.shortLabel,
+                    label: project.modelLabel,
                     icon: Icons.auto_awesome_rounded,
                     background: AppColors.accentSoft,
                     foreground: AppColors.accentDark,

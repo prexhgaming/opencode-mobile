@@ -26,7 +26,7 @@ class SettingsProvider extends ChangeNotifier {
   /// of free model to the router instead of pinning one model.
   static const String autoModelId = 'auto';
 
-  String _reducedMotion = false;
+  bool _reducedMotion = false;
   bool _isReady = false;
   bool _disposed = false;
 
