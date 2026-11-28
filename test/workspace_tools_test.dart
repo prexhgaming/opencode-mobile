@@ -150,6 +150,47 @@ void main() {
       expect(result.output, contains('size: 7 bytes'));
     });
 
+    test('diagnostics reports a blocked path as a failure', () async {
+      final ToolExecutionResult result = await registry.executeByName(
+        'workspace_diagnostics',
+        <String, dynamic>{'path': '../outside.txt'},
+      );
+      expect(result.isError, isTrue);
+      expect(result.output, contains('FAILED'));
+      expect(
+        result.output,
+        contains('verdict: the workspace has a real problem'),
+      );
+    });
+
+    test('the agent and the IDE address the same workspace', () async {
+      // Two sandbox instances built the way the engine and the IDE build them.
+      final ProjectSandbox agentView = ProjectSandbox.forProject(
+        workspacesRoot: root.path,
+        projectId: 'demo',
+      );
+      final ProjectSandbox ideView = ProjectSandbox.forProject(
+        workspacesRoot: root.path,
+        projectId: 'demo',
+      );
+      expect(agentView.filesPath, ideView.filesPath);
+
+      // A file written through the agent's tools is readable through the IDE's
+      // sandbox instance without any copy or sync step.
+      await registry.executeByName(
+        'write',
+        <String, dynamic>{'path': 'shared/from_agent.txt', 'content': 'visible'},
+      );
+      expect(
+        await ideView.readFileContent('shared/from_agent.txt'),
+        'visible',
+      );
+      expect(
+        (await ideView.scanFiles()).map((WorkspaceFile file) => file.relativePath),
+        contains('shared/from_agent.txt'),
+      );
+    });
+
     test('path traversal is still blocked by the sandbox', () async {
       final ToolExecutionResult result = await registry.executeByName(
         'write',

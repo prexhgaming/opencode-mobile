@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
 import 'package:opencode/features/agent/widgets/composer_context_sheet.dart';
@@ -135,31 +136,42 @@ class _AgentComposerState extends State<AgentComposer> {
             constraints: const BoxConstraints(
               maxHeight: AgentComposer.maxFieldHeight,
             ),
-            child: TextField(
-              controller: _controller,
-              focusNode: _focusNode,
-              enabled: widget.enabled,
-              minLines: 1,
-              maxLines: null,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.newline,
-              textCapitalization: TextCapitalization.sentences,
-              // Smart punctuation mangles code and paths.
-              smartQuotesType: SmartQuotesType.disabled,
-              smartDashesType: SmartDashesType.disabled,
-              cursorColor: AppColors.accent,
-              style: AppText.body.copyWith(color: AppColors.textPrimary),
-              scrollPadding: const EdgeInsets.only(bottom: 96),
-              onTapOutside: (PointerDownEvent _) => _focusNode.unfocus(),
-              decoration: InputDecoration(
-                hintText: widget.hint,
-                hintStyle: AppText.body.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-                border: InputBorder.none,
-                isCollapsed: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.sm,
+            child: CallbackShortcuts(
+              // Hardware keyboards (tablets, DeX) get the usual send chord; the
+              // soft keyboard keeps Enter = newline, which is what multiline
+              // code input needs.
+              bindings: <ShortcutActivator, VoidCallback>{
+                const SingleActivator(LogicalKeyboardKey.enter, control: true):
+                    _submit,
+                const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                    _submit,
+              },
+              child: TextField(
+                controller: _controller,
+                focusNode: _focusNode,
+                enabled: widget.enabled,
+                minLines: 1,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                textCapitalization: TextCapitalization.sentences,
+                // Smart punctuation mangles code and paths.
+                smartQuotesType: SmartQuotesType.disabled,
+                smartDashesType: SmartDashesType.disabled,
+                cursorColor: AppColors.accent,
+                style: AppText.body.copyWith(color: AppColors.textPrimary),
+                scrollPadding: const EdgeInsets.only(bottom: 96),
+                onTapOutside: (PointerDownEvent _) => _focusNode.unfocus(),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: AppText.body.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                  border: InputBorder.none,
+                  isCollapsed: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.sm,
+                  ),
                 ),
               ),
             ),
