@@ -202,6 +202,47 @@ class ProjectProvider extends ChangeNotifier {
   Future<Map<String, dynamic>> loadProjectSettings(String projectId) =>
       _repository.loadProjectSettings(projectId);
 
+  // --- Agent workspace (.opencode) ---------------------------------------
+
+  Future<String?> readOpencodePlan(String projectId) =>
+      _repository.readOpencodePlan(projectId);
+
+  Future<void> writeOpencodePlan(String projectId, String content) async =>
+      _repository.writeOpencodePlan(projectId, content);
+
+  Future<Map<String, dynamic>?> readOpencodeToolState(String projectId) =>
+      _repository.readOpencodeToolState(projectId);
+
+  Future<void> writeOpencodeToolState(
+          String projectId, Map<String, dynamic> state) async =>
+      _repository.writeOpencodeToolState(projectId, state);
+
+  Future<List<String>> listRestorablePaths(String projectId) =>
+      _repository.listRestorablePaths(projectId);
+
+  Future<WorkspaceFile?> restoreFileFromBackup(
+          String projectId, String relativePath) async =>
+      _repository.restoreFileFromBackup(projectId, relativePath);
+
+  Future<void> clearBackupsFor(String projectId, String relativePath) async =>
+      _repository.clearBackupsFor(projectId, relativePath);
+
+  // --- Backup-aware writes -----------------------------------------------
+
+  Future<WorkspaceFile> createFileWithBackup(
+    String projectId, {
+    required String relativePath,
+    required String content,
+  }) async {
+    final WorkspaceFile file = await _repository.writeFileWithBackup(
+      projectId,
+      relativePath: relativePath,
+      content: content,
+    );
+    await refreshProject(projectId);
+    return file;
+  }
+
   void _replace(Project project) {
     final List<Project> next = <Project>[
       for (final Project existing in _projects)

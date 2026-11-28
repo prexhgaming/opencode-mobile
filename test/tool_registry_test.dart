@@ -28,7 +28,7 @@ void main() {
 
   group('catalogue', () {
     test('declares every tool as an OpenAI function schema', () {
-      expect(registry.length, 9);
+      expect(registry.length, 17);
       for (final Map<String, dynamic> schema in registry.schemas) {
         expect(schema['type'], 'function');
         final Map<String, dynamic> function =
@@ -56,6 +56,13 @@ void main() {
         'workspace_diagnostics',
         'webfetch',
         'present_plan',
+        'read_plan',
+        'write_plan',
+        'read_tool_state',
+        'write_tool_state',
+        'list_backups',
+        'restore_file',
+        'clear_backups',
       };
       expect(
         registry.tools.map((AgentTool tool) => tool.name).toSet(),

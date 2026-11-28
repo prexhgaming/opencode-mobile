@@ -214,6 +214,41 @@ class ProjectRepository {
   Future<Map<String, dynamic>> loadProjectSettings(String projectId) =>
       sandboxFor(projectId).readSettings();
 
+  // --- Agent workspace (.opencode) ---------------------------------------
+
+  Future<String?> readOpencodePlan(String projectId) =>
+      sandboxFor(projectId).readOpencodePlan();
+
+  Future<void> writeOpencodePlan(String projectId, String content) async =>
+      sandboxFor(projectId).writeOpencodePlan(content);
+
+  Future<Map<String, dynamic>?> readOpencodeToolState(String projectId) =>
+      sandboxFor(projectId).readOpencodeToolState();
+
+  Future<void> writeOpencodeToolState(
+          String projectId, Map<String, dynamic> state) async =>
+      sandboxFor(projectId).writeOpencodeToolState(state);
+
+  Future<List<String>> listRestorablePaths(String projectId) =>
+      sandboxFor(projectId).listRestorablePaths();
+
+  Future<WorkspaceFile?> restoreFileFromBackup(
+          String projectId, String relativePath) async =>
+      sandboxFor(projectId).restoreFileFromBackup(relativePath);
+
+  Future<void> clearBackupsFor(String projectId, String relativePath) async =>
+      sandboxFor(projectId).clearBackupsFor(relativePath);
+
+  // --- Backup-aware writes -----------------------------------------------
+
+  Future<WorkspaceFile> writeFileWithBackup(
+    String projectId, {
+    required String relativePath,
+    required String content,
+  }) =>
+      sandboxFor(projectId)
+          .writeFileContentWithBackup(relativePath, content);
+
   @override
   String toString() => 'ProjectRepository($workspacesRootPath)';
 }

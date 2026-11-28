@@ -53,7 +53,10 @@ void main() {
     await tester.enterText(find.byType(TextField), '  hello agent  ');
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.tap(find.ancestor(
+      of: find.byIcon(Icons.arrow_upward_rounded),
+      matching: find.byType(InkWell),
+    ));
     await tester.pump();
 
     expect(sent, <String>['hello agent']);
@@ -64,7 +67,10 @@ void main() {
     final List<String> sent = <String>[];
 
     await tester.pumpWidget(host(onSend: sent.add));
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.tap(find.ancestor(
+      of: find.byIcon(Icons.arrow_upward_rounded),
+      matching: find.byType(InkWell),
+    ));
     await tester.pump();
 
     expect(sent, isEmpty);

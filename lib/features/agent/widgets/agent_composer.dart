@@ -4,8 +4,17 @@ import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
 import 'package:opencode/features/agent/widgets/composer_context_sheet.dart';
 
-/// The persistent composer: an expanding multiline field with the secondary
-/// actions on their own toolbar row.
+/// The persistent chat input.
+///
+/// Layout is deliberately simple and predictable, even on a small phone:
+///
+/// ```
+/// ┌──────────────────────────────────────┐
+/// │ prompt text (grows, then scrolls)    │
+/// ├──────────────────────────────────────┤
+/// │ [+ context]   [model ▾]      [send]  │
+/// └──────────────────────────────────────┘
+/// ```
 ///
 /// The field grows with the text up to [maxFieldHeight] and then scrolls
 /// internally, so a long prompt stays editable without pushing the transcript
@@ -37,7 +46,7 @@ class AgentComposer extends StatefulWidget {
   final String hint;
 
   /// Tallest the field may get before it scrolls instead of growing.
-  static const double maxFieldHeight = 148;
+  static const double maxFieldHeight = 132;
 
   @override
   State<AgentComposer> createState() => _AgentComposerState();
@@ -112,27 +121,24 @@ class _AgentComposerState extends State<AgentComposer> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final Color borderColor = _focused ? AppColors.accent : AppColors.border;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.md),
+        borderRadius: AppRadii.lgAll,
         border: Border.all(
-          color: _focused ? AppColors.accent : AppColors.border,
+          color: borderColor,
           width: _focused ? 1.4 : 1,
         ),
       ),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.sm,
-        AppSpacing.xs,
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          // Prompt area. Padding lives here, not on the whole card, so the
+          // toolbar below keeps a full-width baseline for its divider.
           ConstrainedBox(
-            // Grows to this height, then the editor scrolls internally.
             constraints: const BoxConstraints(
               maxHeight: AgentComposer.maxFieldHeight,
             ),
@@ -163,7 +169,7 @@ class _AgentComposerState extends State<AgentComposer> {
                 smartDashesType: SmartDashesType.disabled,
                 cursorColor: AppColors.accent,
                 style: AppText.body.copyWith(color: AppColors.textPrimary),
-                scrollPadding: const EdgeInsets.only(bottom: 96),
+                scrollPadding: const EdgeInsets.only(bottom: 48),
                 onTapOutside: (PointerDownEvent _) => _focusNode.unfocus(),
                 decoration: InputDecoration(
                   hintText: widget.hint,
@@ -172,39 +178,58 @@ class _AgentComposerState extends State<AgentComposer> {
                   ),
                   border: InputBorder.none,
                   isCollapsed: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.sm,
+                  contentPadding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.sm,
                   ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: <Widget>[
-              _ToolbarButton(
-                icon: Icons.add_rounded,
-                onTap: widget.enabled ? _insertContext : null,
-                tooltip: 'Add workspace file as context',
+          // Toolbar: one row, evenly spaced, with a clear divider so it reads
+          // as a footer of the input rather than a floating strip of buttons.
+          Container(
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: AppColors.border),
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _ModelChip(
-                    label: widget.modelLabel,
-                    onTap: widget.enabled ? widget.onPickModel : null,
+            ),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
+            child: Row(
+              children: <Widget>[
+                if (widget.loadWorkspacePaths != null)
+                  _ToolbarButton(
+                    icon: Icons.add_rounded,
+                    label: 'Context',
+                    onTap: widget.enabled ? _insertContext : null,
+                    tooltip: 'Add a workspace file as context',
+                  ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _ModelChip(
+                      label: widget.modelLabel,
+                      onTap: widget.enabled ? widget.onPickModel : null,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              _SendButton(
-                isRunning: widget.isRunning,
-                canSend: _canSend,
-                onSend: _submit,
-                onStop: widget.onStop,
-              ),
-            ],
+                const SizedBox(width: AppSpacing.xs),
+                _SendButton(
+                  isRunning: widget.isRunning,
+                  canSend: _canSend,
+                  onSend: _submit,
+                  onStop: widget.onStop,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -212,16 +237,18 @@ class _AgentComposerState extends State<AgentComposer> {
   }
 }
 
-/// Flat toolbar action — no circle, no border, so the row reads as one control
-/// strip rather than three separate buttons.
+/// Toolbar action with a visible label: an icon-only square was too easy to
+/// miss next to the model chip on a phone.
 class _ToolbarButton extends StatelessWidget {
   const _ToolbarButton({
     required this.icon,
+    required this.label,
     required this.onTap,
     required this.tooltip,
   });
 
   final IconData icon;
+  final String label;
   final VoidCallback? onTap;
   final String tooltip;
 
@@ -232,14 +259,29 @@ class _ToolbarButton extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.xs),
-        child: SizedBox(
-          width: 32,
-          height: 32,
-          child: Icon(
-            icon,
-            size: 18,
-            color: enabled ? AppColors.textSecondary : AppColors.textMuted,
+        borderRadius: AppRadii.smAll,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xxs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                icon,
+                size: 17,
+                color: enabled ? AppColors.textSecondary : AppColors.textMuted,
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Text(
+                label,
+                style: AppText.caption.copyWith(
+                  color: enabled ? AppColors.textSecondary : AppColors.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -276,17 +318,32 @@ class _SendButton extends StatelessWidget {
       message: stop ? 'Stop' : 'Send',
       child: Material(
         color: background,
-        shape: const CircleBorder(),
+        borderRadius: AppRadii.smAll,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: stop ? onStop : (canSend ? onSend : null),
-          child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Icon(
-              stop ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-              size: 18,
-              color: foreground,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  stop ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                  size: 17,
+                  color: foreground,
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                Text(
+                  stop ? 'Stop' : 'Send',
+                  style: AppText.caption.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -306,15 +363,15 @@ class _ModelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.pill),
+      borderRadius: AppRadii.smAll,
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
-          vertical: 5,
+          vertical: AppSpacing.xxs + 2,
         ),
         decoration: BoxDecoration(
           color: AppColors.surfaceMuted,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
+          borderRadius: AppRadii.smAll,
           border: Border.all(color: AppColors.border),
         ),
         child: Row(
@@ -322,11 +379,12 @@ class _ModelChip extends StatelessWidget {
           children: <Widget>[
             const Icon(
               Icons.auto_awesome_rounded,
-              size: 12,
+              size: 13,
               color: AppColors.accent,
             ),
             const SizedBox(width: AppSpacing.xs),
-            Flexible(
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 132),
               child: Text(
                 label,
                 maxLines: 1,

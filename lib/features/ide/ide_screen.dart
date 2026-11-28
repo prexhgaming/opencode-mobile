@@ -125,7 +125,7 @@ class _IdeScreenState extends State<IdeScreen> {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     try {
-      await projects.createFile(
+      await projects.createFileWithBackup(
         widget.projectId,
         relativePath: relativePath,
         content: _editor.text,
@@ -145,6 +145,78 @@ class _IdeScreenState extends State<IdeScreen> {
       }
       setState(() => _saving = false);
       messenger.showSnackBar(_snack('Could not save the file: $error'));
+    }
+  }
+
+  /// Shows the files that have a saved backup and restores the chosen one.
+  Future<void> _restoreFile() async {
+    final ProjectProvider projects = context.read<ProjectProvider>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final List<String> paths =
+        await projects.listRestorablePaths(widget.projectId);
+    if (!mounted) {
+      return;
+    }
+    if (paths.isEmpty) {
+      messenger.showSnackBar(_snack('No saved backups for this project yet.'));
+      return;
+    }
+    final String? picked = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => SimpleDialog(
+        backgroundColor: AppColors.surface,
+        title: Text('Restore a file', style: AppText.cardTitle),
+        children: <Widget>[
+          for (final String path in paths)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(path),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  children: <Widget>[
+                    const Icon(
+                      Icons.history_rounded,
+                      size: 17,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        path,
+                        style: AppText.body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    try {
+      final WorkspaceFile? restored = await projects.restoreFileFromBackup(
+        widget.projectId,
+        picked,
+      );
+      if (restored == null) {
+        messenger.showSnackBar(_snack('No backup was found for $picked.'));
+        return;
+      }
+      await _refresh();
+      if (!mounted) {
+        return;
+      }
+      if (_openPath == picked) {
+        await _openFile(picked);
+      }
+      messenger.showSnackBar(_snack('Restored $picked from backup'));
+    } catch (error) {
+      messenger.showSnackBar(_snack('Could not restore $picked: $error'));
     }
   }
 
@@ -300,6 +372,15 @@ class _IdeScreenState extends State<IdeScreen> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
+                  IconButton(
+                    tooltip: 'Restore a file from backup',
+                    onPressed: _restoreFile,
+                    icon: const Icon(
+                      Icons.restore_rounded,
+                      size: 19,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                   IconButton(
                     tooltip: 'Refresh workspace',
                     onPressed: _refresh,

@@ -52,6 +52,13 @@ class SandboxTools {
         _diagnosticsTool(),
         _webFetchTool(),
         _presentPlanTool(),
+        _readPlanTool(),
+        _writePlanTool(),
+        _readToolStateTool(),
+        _writeToolStateTool(),
+        _listBackupsTool(),
+        _restoreFileTool(),
+        _clearBackupsTool(),
       ];
 
   /// Absolute path of this session's canonical workspace root.
@@ -206,7 +213,7 @@ class SandboxTools {
             final int previousLines = existed
                 ? _lineCount(await sandbox.readFileContent(path))
                 : 0;
-            await sandbox.writeFileContent(path, content);
+            await sandbox.writeFileContentWithBackup(path, content);
             // Never report a write because the call returned: re-read the file
             // from disk and compare it with what we meant to write.
             return _verifyWrite(
@@ -215,6 +222,7 @@ class SandboxTools {
               existed: existed,
               previousLines: previousLines,
               verb: existed ? 'Rewrote' : 'Created',
+              extra: existed ? 'backup saved in .opencode/backups' : null,
             );
           } on SandboxViolation catch (error) {
             return ToolExecutionResult.error(_sandboxMessage(path, error));
@@ -282,7 +290,7 @@ class SandboxTools {
             final String updated = replaceAll
                 ? original.replaceAll(oldText, newText)
                 : original.replaceFirst(oldText, newText);
-            await sandbox.writeFileContent(path, updated);
+            await sandbox.writeFileContentWithBackup(path, updated);
             return _verifyWrite(
               path: path,
               expected: updated,
@@ -290,7 +298,8 @@ class SandboxTools {
               previousLines: _lineCount(original),
               verb: 'Edited',
               extra: 'Replaced $replaced occurrence${replaced == 1 ? '' : 's'}'
-                  '${replaceAll ? '' : ' (first match)'}.',
+                  '${replaceAll ? '' : ' (first match)'}; '
+                  'backup saved in .opencode/backups',
               detail: _diffSnippet(original, updated, oldText),
             );
           } on SandboxViolation catch (error) {
@@ -1039,6 +1048,250 @@ class SandboxTools {
           // The engine resolves this by asking the user; until then the loop is
           // suspended, so the row shows as waiting rather than finished.
           return ToolExecutionResult.approval(detail);
+        },
+      );
+
+  // ── .opencode: plan, tool state and backups ─────────────────────────────
+
+  /// Reads the project's `plan.md` from `.opencode/`.
+  AgentTool _readPlanTool() => AgentTool(
+        name: 'read_plan',
+        description:
+            'Read the plan document for this project, stored in '
+            '.opencode/plan.md. Use it to continue from a plan written in an '
+            'earlier turn instead of starting from scratch.',
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{},
+        },
+        kind: ToolKind.read,
+        presentParticiple: 'Reading plan',
+        execute: (Map<String, dynamic> arguments) async {
+          try {
+            final String? plan = await sandbox.readOpencodePlan();
+            if (plan == null || plan.trim().isEmpty) {
+              return ToolExecutionResult.ok(
+                'No plan has been written for this project yet.',
+              );
+            }
+            return ToolExecutionResult.ok(
+              '.opencode/plan.md:\n${_truncate(plan)}',
+              detail: plan,
+            );
+          } on FileSystemException catch (error) {
+            return ToolExecutionResult.error('Could not read the plan: ${error.message}');
+          }
+        },
+      );
+
+  /// Writes the project's `plan.md` into `.opencode/`.
+  AgentTool _writePlanTool() => AgentTool(
+        name: 'write_plan',
+        description:
+            'Write or replace the plan document for this project in '
+            '.opencode/plan.md. Use markdown with short titled steps. The plan '
+            'persists across turns and is not part of the workspace file list.',
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'content': <String, dynamic>{
+              'type': 'string',
+              'description': 'Full markdown content of the plan.',
+            },
+          },
+          'required': <String>['content'],
+        },
+        kind: ToolKind.plan,
+        presentParticiple: 'Writing plan',
+        execute: (Map<String, dynamic> arguments) async {
+          final Object? raw = arguments['content'];
+          final String content = raw is String ? raw : '';
+          if (content.trim().isEmpty) {
+            return ToolExecutionResult.error('Plan content must not be empty.');
+          }
+          try {
+            await sandbox.writeOpencodePlan(content);
+            return ToolExecutionResult.ok(
+              'Plan saved to .opencode/plan.md (${_lineCount(content)} lines).',
+              detail: _truncate(content),
+            );
+          } on FileSystemException catch (error) {
+            return ToolExecutionResult.error('Could not save the plan: ${error.message}');
+          }
+        },
+      );
+
+  /// Reads arbitrary per-project tool state from `.opencode/tool_state.json`.
+  AgentTool _readToolStateTool() => AgentTool(
+        name: 'read_tool_state',
+        description:
+            'Read the persistent JSON tool state for this project from '
+            '.opencode/tool_state.json. Use it to remember decisions or a '
+            'working set of files between turns.',
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{},
+        },
+        kind: ToolKind.read,
+        presentParticiple: 'Reading state',
+        execute: (Map<String, dynamic> arguments) async {
+          try {
+            final Map<String, dynamic>? state =
+                await sandbox.readOpencodeToolState();
+            if (state == null) {
+              return ToolExecutionResult.ok('No tool state has been saved yet.');
+            }
+            final String body = const JsonEncoder.withIndent('  ').convert(state);
+            return ToolExecutionResult.ok(
+              '.opencode/tool_state.json:\n${_truncate(body)}',
+              detail: body,
+            );
+          } on FileSystemException catch (error) {
+            return ToolExecutionResult.error('Could not read tool state: ${error.message}');
+          }
+        },
+      );
+
+  /// Writes arbitrary per-project tool state into `.opencode/tool_state.json`.
+  AgentTool _writeToolStateTool() => AgentTool(
+        name: 'write_tool_state',
+        description:
+            'Replace the persistent JSON tool state for this project in '
+            '.opencode/tool_state.json. Pass a JSON object of values you want '
+            'to remember across turns.',
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'state': <String, dynamic>{
+              'type': 'object',
+              'description': 'JSON object to store for this project.',
+            },
+          },
+          'required': <String>['state'],
+        },
+        kind: ToolKind.write,
+        presentParticiple: 'Saving state',
+        execute: (Map<String, dynamic> arguments) async {
+          final Object? raw = arguments['state'];
+          if (raw is! Map) {
+            return ToolExecutionResult.error('state must be a JSON object.');
+          }
+          final Map<String, dynamic> state = <String, dynamic>{
+            for (final MapEntry<Object?, Object?> entry in raw.entries)
+              '${entry.key}': entry.value,
+          };
+          try {
+            await sandbox.writeOpencodeToolState(state);
+            return ToolExecutionResult.ok(
+              'Tool state saved to .opencode/tool_state.json '
+              '(${state.length} keys).',
+            );
+          } on FileSystemException catch (error) {
+            return ToolExecutionResult.error('Could not save tool state: ${error.message}');
+          }
+        },
+      );
+
+  /// Lists the workspace files that have a backup available for restore.
+  AgentTool _listBackupsTool() => AgentTool(
+        name: 'list_backups',
+        description:
+            'List workspace files that have a saved backup in '
+            '.opencode/backups. Use restore_file to bring one back.',
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{},
+        },
+        kind: ToolKind.list,
+        presentParticiple: 'Listing backups',
+        execute: (Map<String, dynamic> arguments) async {
+          try {
+            final List<String> paths = await sandbox.listRestorablePaths();
+            if (paths.isEmpty) {
+              return ToolExecutionResult.ok('No file backups have been saved yet.');
+            }
+            return ToolExecutionResult.ok(
+              '${paths.length} file${paths.length == 1 ? '' : 's'} can be restored:\n'
+              '${paths.map((String path) => '• $path').join('\n')}',
+            );
+          } on FileSystemException catch (error) {
+            return ToolExecutionResult.error('Could not list backups: ${error.message}');
+          }
+        },
+      );
+
+  /// Restores a workspace file from its newest backup.
+  AgentTool _restoreFileTool() => AgentTool(
+        name: 'restore_file',
+        description:
+            'Restore a workspace file from its newest saved backup in '
+            '.opencode/backups. The file returns to its original relative path '
+            'with its previous content. Use list_backups first to see which '
+            'files can be restored.',
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'path': <String, dynamic>{
+              'type': 'string',
+              'description': 'Workspace-relative path of the file to restore.',
+            },
+          },
+          'required': <String>['path'],
+        },
+        kind: ToolKind.write,
+        presentParticiple: 'Restoring',
+        execute: (Map<String, dynamic> arguments) async {
+          final String path = _requiredString(arguments, 'path');
+          try {
+            final WorkspaceFile? restored =
+                await sandbox.restoreFileFromBackup(path);
+            if (restored == null) {
+              return ToolExecutionResult.error(
+                'No backup exists for "$path". Use list_backups to see '
+                'which files can be restored.',
+              );
+            }
+            return ToolExecutionResult.ok(
+              'Restored $path from .opencode/backups '
+              '(${restored.sizeLabel}).',
+            );
+          } on SandboxViolation catch (error) {
+            return ToolExecutionResult.error(_sandboxMessage(path, error));
+          } on FileSystemException catch (error) {
+            return ToolExecutionResult.error('Could not restore $path: ${error.message}');
+          }
+        },
+      );
+
+  /// Removes saved backups for a file after a successful restore.
+  AgentTool _clearBackupsTool() => AgentTool(
+        name: 'clear_backups',
+        description:
+            'Delete the saved backups for one workspace file from '
+            '.opencode/backups. Use after a restore is confirmed so old '
+            'versions stop accumulating.',
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'path': <String, dynamic>{
+              'type': 'string',
+              'description': 'Workspace-relative path whose backups to clear.',
+            },
+          },
+          'required': <String>['path'],
+        },
+        kind: ToolKind.write,
+        presentParticiple: 'Clearing backups',
+        execute: (Map<String, dynamic> arguments) async {
+          final String path = _requiredString(arguments, 'path');
+          try {
+            await sandbox.clearBackupsFor(path);
+            return ToolExecutionResult.ok('Cleared backups for $path.');
+          } on SandboxViolation catch (error) {
+            return ToolExecutionResult.error(_sandboxMessage(path, error));
+          } on FileSystemException catch (error) {
+            return ToolExecutionResult.error('Could not clear backups: ${error.message}');
+          }
         },
       );
 
