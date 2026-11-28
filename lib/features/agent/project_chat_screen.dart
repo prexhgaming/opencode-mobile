@@ -324,7 +324,8 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
                           AgentTimeline(
                             events: engine.events,
                             controller: _scroll,
-                            onApprovePlan: engine.resolvePlan,
+                            onApprovePlan: (AgentEvent _, bool approved) =>
+                                engine.resolvePlan(approved),
                           ),
                         if (!_followTail)
                           Positioned(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:opencode/core/theme/app_colors.dart';
 import 'package:opencode/core/theme/app_theme.dart';
 import 'package:opencode/data/repositories/project_repository.dart';
+import 'package:opencode/engine/local_engine.dart';
 import 'package:opencode/features/dashboard/dashboard_screen.dart';
 import 'package:opencode/features/splash/splash_screen.dart';
 import 'package:opencode/shared/widgets/app_button.dart';
@@ -16,14 +17,22 @@ import 'package:provider/provider.dart';
 
 /// Everything the UI needs that has to be read from disk at startup.
 class _Bootstrap {
-  const _Bootstrap({required this.settings, required this.projects});
+  const _Bootstrap({
+    required this.settings,
+    required this.projects,
+    required this.localEngine,
+  });
 
   final SettingsProvider settings;
   final ProjectProvider projects;
+
+  /// The in-app engine. Started before the first frame so the first chat turn
+  /// does not race the socket.
+  final LocalEngine localEngine;
 }
 
-/// Root widget: boots the storage layer, exposes both providers and shows the
-/// animated splash while that happens.
+/// Root widget: boots the storage layer and the built-in engine, exposes the
+/// providers and shows the animated splash while that happens.
 class OpencodeApp extends StatefulWidget {
   const OpencodeApp({super.key});
 
@@ -34,6 +43,10 @@ class OpencodeApp extends StatefulWidget {
 class _OpencodeAppState extends State<OpencodeApp> {
   late Future<_Bootstrap> _bootstrap = _boot();
   int _attempt = 0;
+
+  /// Kept outside [_Bootstrap] so it can be shut down even if booting failed
+  /// half-way through.
+  LocalEngine? _engine;
 
   /// Never throws for the caller: problems surface through [AsyncSnapshot.error]
   /// and are shown by the startup error screen.
@@ -48,7 +61,26 @@ class _OpencodeAppState extends State<OpencodeApp> {
     final ProjectProvider projects = ProjectProvider(repository);
     await settings.load();
     await projects.load();
-    return _Bootstrap(settings: settings, projects: projects);
+
+    // The engine runs inside the app, so its endpoint and key are never typed by
+    // hand: each launch writes this instance's real values into the settings the
+    // chat reads. A failure here is not fatal — the chat then reports Offline and
+    // the settings screen shows why.
+    final LocalEngine localEngine = LocalEngine(
+      stateDirectory: Directory(p.join(documents.path, 'engine')),
+    );
+    _engine = localEngine;
+    await localEngine.start();
+    if (localEngine.isRunning) {
+      await settings.setApiBaseUrl(localEngine.baseUrl);
+      await settings.setApiKey(localEngine.apiKey);
+    }
+
+    return _Bootstrap(
+      settings: settings,
+      projects: projects,
+      localEngine: localEngine,
+    );
   }
 
   void _retry() {
@@ -56,6 +88,12 @@ class _OpencodeAppState extends State<OpencodeApp> {
       _attempt += 1;
       _bootstrap = _boot();
     });
+  }
+
+  @override
+  void dispose() {
+    _engine?.dispose();
+    super.dispose();
   }
 
   @override
@@ -72,6 +110,9 @@ class _OpencodeAppState extends State<OpencodeApp> {
               ),
               ChangeNotifierProvider<ProjectProvider>.value(
                 value: boot.projects,
+              ),
+              ChangeNotifierProvider<LocalEngine>.value(
+                value: boot.localEngine,
               ),
             ],
           ],

@@ -6,6 +6,7 @@ import 'package:opencode/data/api/zyn_client.dart';
 import 'package:opencode/data/api/zyn_models.dart';
 import 'package:opencode/features/agent/widgets/zyn_model_picker.dart';
 import 'package:opencode/features/settings/ai_model_picker.dart';
+import 'package:opencode/features/settings/widgets/built_in_engine_row.dart';
 import 'package:opencode/shared/widgets/app_button.dart';
 import 'package:opencode/shared/widgets/app_card.dart';
 import 'package:opencode/shared/widgets/app_pill.dart';
@@ -72,7 +73,9 @@ class SettingsScreen extends StatelessWidget {
                       },
                     ),
                   ),
-                  const _SectionLabel('ZYN API ENGINE'),
+                  const _SectionLabel('BUILT-IN ENGINE'),
+                  const BuiltInEngineRow(),
+                  const SizedBox(height: AppSpacing.sm),
                   AppCard(
                     padding: EdgeInsets.zero,
                     child: Column(

@@ -25,8 +25,10 @@ no Android SDK is needed on the machine that edits it.
   tool calls (read/write/edit files, search; `bash` is still a
   placeholder), a live activity timeline, plan approval, a stop button and
   per-project persistence.
-- **Engine settings** — endpoint, local API key, connection test and a live model
-  picker; the agent is always bound to exactly one project workspace.
+- **Built-in engine** — the zyn-api request path runs inside the app on loopback
+  with a per-install key; there is no external server to run or configure.
+  Settings shows its status, model count and refresh/restart actions, plus a live
+  model picker; the agent is always bound to exactly one project workspace.
 - **Settings** — default AI model, reduced motion, sandbox root path, version info.
 - **No sample data** — the list starts empty and is rebuilt from the files on disk.
 
@@ -181,3 +183,11 @@ The agent's `bash` tool is a placeholder too: it returns a
 "Not executed" notice instead of spawning a process, since a Flutter app on
 Android cannot fork a shell without Termux. Wiring a terminal engine into
 `SandboxTools._terminalPlaceholder` is what turns it on.
+
+The built-in engine is a Dart port of the part of zyn-api the app needs: the
+OpenCode fingerprint (headers, session ids, tool aliasing, history repair,
+`<env>` block), the live model catalog, quota failover and SSE streaming. The
+admin dashboard, relay deployment, forward-proxy egress pools and the Kilo
+upstream are **not** ported — they need credentials or infrastructure a phone
+does not have. Direct egress plus per-model failover is what makes the agent
+work.
