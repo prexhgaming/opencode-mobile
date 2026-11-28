@@ -55,13 +55,13 @@ class _ToolActivityRowState extends State<ToolActivityRow> {
                     background: AppColors.dangerSoft,
                   ),
                 ],
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacing.xs),
                 if (event.elapsedMs > 0)
                   Text(
                     Formatters.duration(event.elapsedMs),
                     style: AppText.caption,
                   ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacing.xs),
                 _StatusMark(status: event.status),
                 if (hasDetail)
                   AnimatedRotation(
@@ -69,12 +69,12 @@ class _ToolActivityRowState extends State<ToolActivityRow> {
                     duration: const Duration(milliseconds: 150),
                     child: const Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      size: 18,
+                      size: 16,
                       color: AppColors.textMuted,
                     ),
                   )
                 else
-                  const SizedBox(width: 18),
+                  const SizedBox(width: 16),
               ],
             ),
           ),
@@ -82,7 +82,7 @@ class _ToolActivityRowState extends State<ToolActivityRow> {
         if (_expanded && hasDetail)
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.only(bottom: AppSpacing.xxs, left: 26),
+            margin: const EdgeInsets.only(top: 2, bottom: AppSpacing.xxs),
             decoration: BoxDecoration(
               color: AppColors.surfaceMuted,
               borderRadius: AppRadii.xsAll,

@@ -189,6 +189,9 @@ class _TurnFooter extends StatelessWidget {
 }
 
 /// A failure the user can act on: bad key, unreachable engine, quota.
+///
+/// A failure restored from history is rendered muted and labelled instead:
+/// reopening a chat must not look like something just broke.
 class _ErrorNotice extends StatelessWidget {
   const _ErrorNotice({required this.event});
 
@@ -196,12 +199,15 @@ class _ErrorNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool past = event.historical;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: AppColors.dangerSoft,
+        color: past ? AppColors.surfaceMuted : AppColors.dangerSoft,
         borderRadius: AppRadii.smAll,
-        border: Border.all(color: AppColors.danger.withAlpha(60)),
+        border: Border.all(
+          color: past ? AppColors.border : AppColors.danger.withAlpha(60),
+        ),
       ),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
@@ -210,19 +216,32 @@ class _ErrorNotice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(
-            Icons.error_outline_rounded,
+          Icon(
+            past ? Icons.history_rounded : Icons.error_outline_rounded,
             size: 16,
-            color: AppColors.danger,
+            color: past ? AppColors.textMuted : AppColors.danger,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                if (past)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      'Previous attempt',
+                      style: AppText.caption.copyWith(
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 Text(
                   event.text,
-                  style: AppText.body.copyWith(color: AppColors.danger),
+                  style: AppText.body.copyWith(
+                    color: past ? AppColors.textSecondary : AppColors.danger,
+                  ),
                 ),
                 if (event.detail != null && event.detail!.trim().isNotEmpty)
                   Padding(
@@ -231,7 +250,9 @@ class _ErrorNotice extends StatelessWidget {
                     // of cutting it off, and let the user select it.
                     child: SelectableText(
                       event.detail!,
-                      style: AppText.caption,
+                      style: past
+                          ? AppText.caption.copyWith(color: AppColors.textMuted)
+                          : AppText.caption,
                     ),
                   ),
               ],

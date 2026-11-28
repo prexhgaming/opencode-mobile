@@ -48,3 +48,13 @@
   header button. `write`/`edit` re-read the file and report absolute path, size
   and whether the content matched — keep that contract when adding a tool, and
   never report a write from the fact that the call returned.
+- A restored transcript is **history**: `AgentEngine._restore` flags every saved
+  `error` event `AgentEvent.historical`, and the timeline renders those muted under a
+  "Previous attempt" label instead of the live red alert, so reopening a chat never
+  looks like something just broke. Keep the row — dropping it would leave a prompt
+  with no explanation — and keep `historical` wired through the `copyWith`/JSON
+  round-trip in `lib/models/agent_event.dart`.
+- `AgentEngine.stepCount` counts the **current** turn only and is reset when the turn
+  ends; `ExecutionStatusBar` renders only while `isRunning`. Without both, the counter
+  survives the turn and a stale progress strip sits above the composer for the rest of
+  the session.

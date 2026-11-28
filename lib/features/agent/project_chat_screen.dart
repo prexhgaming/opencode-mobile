@@ -356,7 +356,10 @@ class _ProjectChatScreenState extends State<ProjectChatScreen> {
                       ],
                     ),
             ),
-            if (engine != null && (engine.isRunning || engine.stepCount > 0))
+            // Live only: a finished turn already ends with its own summary line,
+            // so an idle chat must not keep a stale progress strip above the
+            // composer.
+            if (engine != null && engine.isRunning)
               ExecutionStatusBar(
                 isRunning: engine.isRunning,
                 currentStep: engine.currentStep,

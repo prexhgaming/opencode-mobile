@@ -35,11 +35,11 @@ class _ReasoningRowState extends State<ReasoningRow> {
           onTap: hasText ? () => setState(() => _expanded = !_expanded) : null,
           borderRadius: BorderRadius.circular(AppRadii.sm),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Row(
               children: <Widget>[
                 const _BrainBadge(),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   running ? 'Thinking' : 'Thought completed',
                   style: AppText.body.copyWith(fontWeight: FontWeight.w600),
@@ -69,8 +69,8 @@ class _ReasoningRowState extends State<ReasoningRow> {
         if (_expanded && hasText)
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.only(left: 32, bottom: AppSpacing.md),
-            padding: const EdgeInsets.only(left: AppSpacing.md),
+            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+            padding: const EdgeInsets.only(left: AppSpacing.sm),
             decoration: const BoxDecoration(
               border: Border(
                 left: BorderSide(color: AppColors.border, width: 2),

@@ -224,6 +224,8 @@ void main() {
     expect(error.text, contains('API key'));
     expect(engine.lastError, contains('API key'));
     expect(engine.isRunning, isFalse);
+    // A failure produced by this session is live, not history.
+    expect(error.historical, isFalse);
   });
 
   test('stop() ends the run without leaving it stuck running', () async {
@@ -253,5 +255,56 @@ void main() {
     expect(engine.isRunning, isFalse);
     expect(engine.events.last.kind, AgentEventKind.completed);
     expect(engine.events.last.text, 'Stopped');
+  });
+
+  test('a restored transcript reports a past failure as history', () async {
+    // Exactly what history.json holds after a turn failed: the error was saved
+    // with the rest of the transcript.
+    final AgentEvent saved = AgentEvent.fromJson(<String, dynamic>{
+      'id': 'saved-1',
+      'kind': AgentEventKind.error.name,
+      'createdAt': DateTime.now().toIso8601String(),
+      'text': 'The engine is unreachable.',
+      'detail': 'ZynApiException(503)',
+      'status': AgentEventStatus.failed.name,
+    });
+
+    final AgentEngine engine = AgentEngine(
+      sandbox: sandbox,
+      projectName: 'Demo',
+      clientFactory: () => ZynClient(
+        baseUrl: 'http://127.0.0.1:18080/v1',
+        apiKey: 'sk-local-test',
+      ),
+      restored: <AgentEvent>[saved],
+    );
+    addTearDown(engine.dispose);
+
+    // The row stays in the transcript — dropping it would lose information —
+    // but it is flagged so the UI can stop presenting it as a new failure.
+    expect(engine.events, hasLength(1));
+    expect(engine.events.single.kind, AgentEventKind.error);
+    expect(engine.events.single.text, 'The engine is unreachable.');
+    expect(engine.events.single.historical, isTrue);
+    expect(engine.isRunning, isFalse);
+    expect(engine.stepCount, 0);
+  });
+
+  test('an idle engine forgets the step count of the finished turn', () async {
+    final AgentEngine engine = engineFor(
+      (http.BaseRequest request, http.ByteStream body) async => _sse(<String>[
+        _chunk(<String, dynamic>{'content': 'done'}),
+        'data: [DONE]\n\n',
+      ]),
+    );
+    addTearDown(engine.dispose);
+
+    await engine.send('go');
+
+    // The transcript keeps the real count in its summary row; the live counter
+    // must not survive the turn, or the status strip would never go away.
+    expect(engine.isRunning, isFalse);
+    expect(engine.stepCount, 0);
+    expect(engine.events.last.steps, greaterThan(0));
   });
 }

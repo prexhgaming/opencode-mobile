@@ -58,6 +58,7 @@ class AgentEvent {
     this.steps = 0,
     this.totalTokens = 0,
     this.contextTokens = 0,
+    this.historical = false,
   });
 
   final String id;
@@ -107,6 +108,11 @@ class AgentEvent {
   /// Context window of the active model, for the "used / limit" readout.
   final int contextTokens;
 
+  /// True when this entry came back from saved history instead of being produced
+  /// by the running session. A failure from a previous session is history, not
+  /// news: reopening a chat must not present it as if it had just happened.
+  final bool historical;
+
   bool get isRunning => status == AgentEventStatus.running;
 
   /// `Edited src/main.dart` / `Ran npm test`.
@@ -131,6 +137,7 @@ class AgentEvent {
     int? steps,
     int? totalTokens,
     int? contextTokens,
+    bool? historical,
   }) =>
       AgentEvent(
         id: id,
@@ -153,6 +160,7 @@ class AgentEvent {
         steps: steps ?? this.steps,
         totalTokens: totalTokens ?? this.totalTokens,
         contextTokens: contextTokens ?? this.contextTokens,
+        historical: historical ?? this.historical,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -183,6 +191,7 @@ class AgentEvent {
         'steps': steps,
         'totalTokens': totalTokens,
         'contextTokens': contextTokens,
+        if (historical) 'historical': true,
       };
 
   factory AgentEvent.fromJson(Map<String, dynamic> json) {
@@ -243,6 +252,7 @@ class AgentEvent {
       steps: _intOf(json['steps']),
       totalTokens: _intOf(json['totalTokens']),
       contextTokens: _intOf(json['contextTokens']),
+      historical: json['historical'] == true,
     );
   }
 

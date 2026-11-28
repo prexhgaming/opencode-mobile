@@ -64,8 +64,26 @@ class AgentEngine extends ChangeNotifier {
     this.maxSteps = 24,
     List<AgentEvent>? restored,
   })  : _registry = ToolRegistry(sandbox: sandbox),
-        _events = List<AgentEvent>.of(restored ?? const <AgentEvent>[]) {
+        _events = _restore(restored) {
     _totalTokens = _tokensFromTimeline();
+  }
+
+  /// Replays a saved transcript, marking past failures as history.
+  ///
+  /// An error a previous session already reported must not come back as a live
+  /// alert the moment the chat is reopened, so it stays in the transcript but is
+  /// flagged [AgentEvent.historical] and rendered quietly.
+  static List<AgentEvent> _restore(List<AgentEvent>? restored) {
+    if (restored == null || restored.isEmpty) {
+      return <AgentEvent>[];
+    }
+    return restored
+        .map(
+          (AgentEvent event) => event.kind == AgentEventKind.error
+              ? event.copyWith(historical: true)
+              : event,
+        )
+        .toList();
   }
 
   /// The only directory the agent can touch.
@@ -112,7 +130,7 @@ class AgentEngine extends ChangeNotifier {
 
   bool get isEmpty => _events.isEmpty;
 
-  /// Steps taken in the current (or last) turn.
+  /// Steps taken in the current turn; 0 while the agent is idle.
   int get stepCount => _stepCount;
 
   /// Step currently streaming, or 0 when idle.
@@ -185,6 +203,9 @@ class AgentEngine extends ChangeNotifier {
     } finally {
       _isRunning = false;
       _currentStep = 0;
+      // Reset with the turn: a leftover count would keep the live status strip
+      // on screen for the rest of the session, including after a failure.
+      _stepCount = 0;
       _activeHandle = null;
       _notify();
       await _persist();

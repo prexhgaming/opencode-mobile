@@ -123,9 +123,9 @@ class _AgentComposerState extends State<AgentComposer> {
       ),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.xxs,
         AppSpacing.xs,
-        AppSpacing.xxs,
+        AppSpacing.sm,
+        AppSpacing.xs,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -154,7 +154,10 @@ class _AgentComposerState extends State<AgentComposer> {
                 maxLines: null,
                 keyboardType: TextInputType.multiline,
                 textInputAction: TextInputAction.newline,
-                textCapitalization: TextCapitalization.sentences,
+                // Prompts here are often paths, commands and snippets: automatic
+                // capitalisation and autocorrect would rewrite them.
+                textCapitalization: TextCapitalization.none,
+                autocorrect: false,
                 // Smart punctuation mangles code and paths.
                 smartQuotesType: SmartQuotesType.disabled,
                 smartDashesType: SmartDashesType.disabled,
@@ -176,7 +179,7 @@ class _AgentComposerState extends State<AgentComposer> {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(height: AppSpacing.xs),
           Row(
             children: <Widget>[
               _ToolbarButton(
@@ -231,11 +234,11 @@ class _ToolbarButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadii.xs),
         child: SizedBox(
-          width: 34,
-          height: 34,
+          width: 32,
+          height: 32,
           child: Icon(
             icon,
-            size: 20,
+            size: 18,
             color: enabled ? AppColors.textSecondary : AppColors.textMuted,
           ),
         ),
@@ -278,11 +281,11 @@ class _SendButton extends StatelessWidget {
         child: InkWell(
           onTap: stop ? onStop : (canSend ? onSend : null),
           child: SizedBox(
-            width: 40,
-            height: 40,
+            width: 36,
+            height: 36,
             child: Icon(
               stop ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-              size: 20,
+              size: 18,
               color: foreground,
             ),
           ),
